@@ -7,5 +7,12 @@
   "orientation": "landscape",
   "background_color": "#100d0e",
   "theme_color": "#d6ad62",
-  "icons": []
+  "icons": [
+    {
+      "src": "/duna-icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }
