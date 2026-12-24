@@ -486,6 +486,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
         }
     }
 
+    BackHandler(mostrarLista) { mostrarLista = false }
     if (mostrarLista) {
         Dialog(onDismissRequest = { mostrarLista = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.88f).background(Color(0xFF21191A), RoundedCornerShape(12.dp)).padding(12.dp)) {
@@ -502,9 +503,9 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                 }
                 Spacer(Modifier.height(8.dp))
                 when {
-                    carregando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Dourado) }
-                    erro.isNotBlank() -> Text(erro, color = Color.White)
-                    else -> androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    carregando -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Dourado) }
+                    erro.isNotBlank() -> Text(erro, color = Color.White, modifier = Modifier.weight(1f))
+                    else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         items(conteudos.size) { i ->
                             val item = conteudos[i]
                             Row(Modifier.fillMaxWidth().background(if ((aba == "TV AO VIVO" && canalAtual?.id == item.id) || (aba != "TV AO VIVO" && destaque?.id == item.id)) Color(0x554F382A) else Color.Transparent, RoundedCornerShape(5.dp)).clickable {
