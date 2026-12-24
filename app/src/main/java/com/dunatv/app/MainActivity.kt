@@ -198,6 +198,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     var erroEpisodios by remember { mutableStateOf("") }
     var reproducao by remember { mutableStateOf<Pair<String, String>?>(null) }
     var telaCheiaAtiva by remember { mutableStateOf(false) }
+    var mostrarLista by remember { mutableStateOf(false) }
     var canalAtual by remember { mutableStateOf<Conteudo?>(null) }
     var epg by remember { mutableStateOf(emptyList<ProgramaEpg>()) }
     var carregandoEpg by remember { mutableStateOf(false) }
@@ -401,6 +402,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     Spacer(Modifier.height(10.dp))
                     Text("PROGRAMAÇÃO • EPG", color = Dourado, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(5.dp))
+                    TextButton(onClick = { mostrarLista = true }, modifier = Modifier.align(Alignment.End)) { Text("☷ LISTA", color = Dourado, fontSize = 10.sp) }
                     when {
                         canalAtual == null -> Text("A programação aparecerá aqui.", color = Color.LightGray, fontSize = 10.sp)
                         carregandoEpg -> CircularProgressIndicator(color = Dourado, modifier = Modifier.size(18.dp))
@@ -462,6 +464,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             modifier = Modifier.fillMaxWidth(), onTelaCheiaChange = { telaCheiaAtiva = it })
                         Spacer(Modifier.height(8.dp))
                     }
+                    TextButton(onClick = { mostrarLista = true }, modifier = Modifier.align(Alignment.End)) { Text("☷ LISTA", color = Dourado, fontSize = 10.sp) }
                     val item = destaque
                     if (item != null) {
                         SubcomposeAsyncImage(
@@ -477,6 +480,54 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             Text(if (aba == "SÉRIES") "VER EPISÓDIOS" else "ASSISTIR")
                         }
                     } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Selecione um conteúdo.", color = Color.LightGray, fontSize = 11.sp) }
+                }
+            }
+        }
+    }
+
+    if (mostrarLista) {
+        Dialog(onDismissRequest = { mostrarLista = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.88f).background(Color(0xFF21191A), RoundedCornerShape(12.dp)).padding(12.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (aba == "TV AO VIVO") "CANAIS" else if (aba == "FILMES") "FILMES" else "SÉRIES", color = Dourado, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { mostrarLista = false }) { Text("FECHAR", color = Color.White) }
+                }
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    item { CategoriaLinha("Todos", categoriaSelecionada == "all") { categoriaSelecionada = "all" } }
+                    items(categorias.size) { i ->
+                        val cat = categorias[i]
+                        CategoriaLinha(cat.nome, categoriaSelecionada == cat.id) { categoriaSelecionada = cat.id }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                when {
+                    carregando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Dourado) }
+                    erro.isNotBlank() -> Text(erro, color = Color.White)
+                    else -> androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        items(conteudos.size) { i ->
+                            val item = conteudos[i]
+                            Row(Modifier.fillMaxWidth().background(if ((aba == "TV AO VIVO" && canalAtual?.id == item.id) || (aba != "TV AO VIVO" && destaque?.id == item.id)) Color(0x554F382A) else Color.Transparent, RoundedCornerShape(5.dp)).clickable {
+                                if (aba == "TV AO VIVO") {
+                                    canalAtual = item
+                                    epg = emptyList()
+                                    carregandoEpg = true
+                                    thread {
+                                        var lista = emptyList<ProgramaEpg>()
+                                        try {
+                                            val json = JSONObject(chamadaXtream(usuario, senha, "get_short_epg", mapOf("stream_id" to item.id, "limit" to "5")))
+                                            lista = lerEpg(json)
+                                        } catch (_: Exception) { }
+                                        contexto.mainExecutor.execute { epg = lista; carregandoEpg = false }
+                                    }
+                                } else destaque = item
+                                mostrarLista = false
+                            }.padding(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                SubcomposeAsyncImage(model = ImageRequest.Builder(contexto).data(item.imagem.takeIf { it.isNotBlank() }).crossfade(true).build(), contentDescription = item.nome, modifier = Modifier.size(42.dp, 48.dp), contentScale = ContentScale.Fit)
+                                Spacer(Modifier.width(9.dp))
+                                Text(item.nome, color = Color.White, fontSize = 12.sp, maxLines = 2)
+                            }
+                        }
+                    }
                 }
             }
         }
