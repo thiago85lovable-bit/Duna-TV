@@ -112,7 +112,7 @@ fun TelaLogin() {
                                     var resultado = ""
                                     var sucesso = false
                                     try {
-                                        val json = chamadaXtream(u, s, "get_account_info")
+                                        val json = JSONObject(chamadaXtream(u, s, "get_account_info"))
                                         val info = json.optJSONObject("user_info")
                                         sucesso = info?.optString("auth") == "1" &&
                                             info.optString("status").equals("Active", ignoreCase = true)
@@ -177,10 +177,10 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         "FILMES" -> "get_vod_streams"
                         else -> "get_series"
                     }
-                    cats = lerCategorias(chamadaXtream(usuario, senha, categoriaAction))
+                    cats = lerCategorias(JSONArray(chamadaXtream(usuario, senha, categoriaAction)))
                     val params = if (categoriaSelecionada == "all") emptyMap()
                         else mapOf("category_id" to categoriaSelecionada)
-                    items = lerConteudos(chamadaXtream(usuario, senha, conteudoAction, params), aba)
+                    items = lerConteudos(JSONArray(chamadaXtream(usuario, senha, conteudoAction, params)), aba)
                 } catch (e: Exception) {
                     falha = "Não foi possível carregar o catálogo. Tente novamente."
                 }
@@ -332,7 +332,7 @@ private fun chamadaXtream(
     senha: String,
     acao: String,
     parametros: Map<String, String> = emptyMap()
-): JSONObject {
+): String {
     val query = buildList {
         add("username=" + URLEncoder.encode(usuario, "UTF-8"))
         add("password=" + URLEncoder.encode(senha, "UTF-8"))
@@ -351,13 +351,11 @@ private fun chamadaXtream(
         val codigo = conexao.responseCode
         if (codigo !in 200..299) throw IllegalStateException("HTTP $codigo")
         val texto = conexao.inputStream.bufferedReader().use { it.readText() }
-        return JSONObject(texto)
+        return texto
     } finally {
         conexao.disconnect()
     }
 }
-
-private fun lerCategorias(json: JSONObject): List<Categoria> = emptyList()
 
 private fun lerCategorias(json: JSONArray): List<Categoria> {
     val lista = mutableListOf<Categoria>()
@@ -369,8 +367,6 @@ private fun lerCategorias(json: JSONArray): List<Categoria> {
     }
     return lista
 }
-
-private fun lerConteudos(json: JSONObject, aba: String): List<Conteudo> = emptyList()
 
 private fun lerConteudos(json: JSONArray, aba: String): List<Conteudo> {
     val lista = mutableListOf<Conteudo>()
