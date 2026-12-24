@@ -203,3 +203,34 @@ body { background:#090B12; color:#F5F4F2; }
   .catalog-layout { min-height:calc(100dvh - 48px); }
   .category-panel,.content-panel { max-height:none; }
 }
+
+/* Layout TV ao vivo: categorias + canais + player compacto + EPG */
+.live-layout{display:grid;grid-template-columns:clamp(112px,18vw,205px) minmax(155px,23vw,270px) minmax(0,1fr);gap:0;flex:1;min-height:0;height:calc(100dvh - 54px);background:#21191A;overflow:hidden}
+.live-categories{width:auto!important;min-width:0;max-height:none;overflow-y:auto;border-right:1px solid #443536}
+.channel-panel{min-width:0;min-height:0;overflow-y:auto;background:#241C1D;border-right:1px solid #443536;padding:9px 8px}
+.channel-panel .content-heading{position:sticky;top:-9px;z-index:2;margin:-9px -8px 7px;padding:13px 10px 10px;background:#241C1D}
+.channel-row{width:100%;min-height:38px;display:flex;align-items:center;gap:8px;padding:7px 8px;margin:2px 0;border:1px solid transparent;border-radius:4px;background:transparent;color:#e8dfdc;text-align:left}
+.channel-row.playing{background:#3a2925;border-color:#D6AD62;color:#F3D69A}
+.channel-number{color:#D6AD62;font-size:12px}
+.channel-name{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.live-dot{color:#e65e4d;font-size:9px}
+.live-stage{min-width:0;min-height:0;display:flex;flex-direction:column;gap:0;overflow:auto;background:#090B12;padding:10px}
+.live-stage .inline-player{position:relative;inset:auto;z-index:1;width:100%;flex:0 0 auto;aspect-ratio:16/9;min-height:0;background:#000;border:1px solid #3a3030}
+.live-stage .inline-player .player-top{height:34px;min-height:34px;padding:0 9px}
+.live-stage .inline-player .player-top strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:10px}
+.live-stage .inline-player .close-player{padding:4px 8px;font-size:10px}
+.live-stage .inline-player video{display:block;width:100%;height:calc(100% - 34px);min-height:0;object-fit:contain}
+.live-stage .inline-player .player-error{bottom:38px;font-size:10px}
+.epg-panel{flex:1;min-height:90px;overflow:auto;margin-top:9px;padding:10px;border:1px solid #302b35;background:#151925}
+.epg-title{margin-bottom:8px;color:#D6AD62;font-size:10px;font-weight:900;letter-spacing:1.5px}
+.epg-item{padding:7px 0;border-bottom:1px solid #2b3040}
+.epg-item:last-child{border-bottom:0}
+.epg-time{color:#D6AD62;font-size:10px;margin-bottom:3px}
+.epg-item strong{display:block;color:#f5f1ed;font-size:11px}
+.epg-item p{margin:4px 0 0;color:#a9a8b0;font-size:10px;line-height:1.4}
+.epg-empty{color:#a9a8b0;font-size:11px;padding:8px 0}
+.live-placeholder{flex:1;min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:#aaa1a0;text-align:center}
+.placeholder-play{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:#D6AD62;color:#090B12;font-size:18px}
+.live-placeholder strong{color:#f4eee9;font-size:13px}
+.live-placeholder span{font-size:10px}
+@media(orientation:portrait){.live-layout{grid-template-columns:minmax(92px,28vw) minmax(130px,36vw) minmax(0,1fr);height:calc(100dvh - 48px)}.live-stage{padding:6px}.live-stage .inline-player{aspect-ratio:4/3}.epg-panel{padding:7px}.channel-panel{padding:7px 5px}.channel-row{padding:6px 4px;gap:5px}.channel-name{font-size:9px}}
