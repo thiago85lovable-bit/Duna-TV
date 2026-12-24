@@ -36,7 +36,7 @@ function VideoPlayer({ source, title, onClose }) {
     if (source.toLowerCase().endsWith('.ts') && mpegts.isSupported()) {
       tsPlayer = mpegts.createPlayer(
         { type: 'mpegts', isLive: true, url: absoluteSource },
-        { enableWorker: true, enableStashBuffer: false, liveBufferLatencyChasing: true }
+        { enableWorker: true, enableStashBuffer: true, stashInitialSize: 384 * 1024, liveBufferLatencyChasing: false }
       )
       tsPlayer.attachMediaElement(video)
       tsPlayer.on(mpegts.Events.ERROR, (type, detail, info) => {
