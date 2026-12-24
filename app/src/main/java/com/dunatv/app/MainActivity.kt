@@ -851,7 +851,7 @@ private fun PlayerDuna(
         }
         Spacer(Modifier.height(6.dp))
         Box(
-            Modifier.fillMaxWidth().then(if (telaCheia) Modifier.weight(1f) else Modifier.aspectRatio(16f / 9f))
+            Modifier.fillMaxWidth().then(if (telaCheia) Modifier.weight(1f) else Modifier.aspectRatio(16f / 10f))
                 .background(Color.Black, RoundedCornerShape(6.dp))
                 .clickable { if (!telaCheia) controlesVisiveis = !controlesVisiveis }
         ) {
