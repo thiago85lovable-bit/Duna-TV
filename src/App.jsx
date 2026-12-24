@@ -4,7 +4,7 @@ import Hls from 'hls.js'
 import mpegts from 'mpegts.js'
 
 const SERVER = '/api'
-const TABS = [{id:'home',label:'Início',icon:'⌂'},{id:'live',label:'TV ao vivo',icon:'▣'},{id:'movies',label:'Filmes',icon:'▤'},{id:'series',label:'Séries',icon:'▥'}]
+const TABS = [{id:'live',label:'TV ao vivo',icon:'▣'},{id:'movies',label:'Filmes',icon:'▤'},{id:'series',label:'Séries',icon:'▥'}]
 
 function apiUrl(user, pass, action, extra = {}) {
   const url = new URL(SERVER + '/player_api.php', window.location.origin)
@@ -81,7 +81,7 @@ export default function App() {
   const [logged, setLogged] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
-  const [tab, setTab] = useState('home')
+  const [tab, setTab] = useState('live')
   const [categories, setCategories] = useState([])
   const [category, setCategory] = useState('all')
   const [items, setItems] = useState([])
