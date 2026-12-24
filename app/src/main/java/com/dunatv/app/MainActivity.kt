@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -852,7 +853,7 @@ private fun PlayerDuna(
         Box(
             Modifier.fillMaxWidth().then(if (telaCheia) Modifier.weight(1f) else Modifier.aspectRatio(16f / 9f))
                 .background(Color.Black, RoundedCornerShape(6.dp))
-                .clickable { if (!telaCheia) onTelaCheia() }
+                .clickable { if (!telaCheia) controlesVisiveis = !controlesVisiveis }
         ) {
             AndroidView(
                 factory = { ctx -> PlayerView(ctx).apply {
