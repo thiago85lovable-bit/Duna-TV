@@ -234,3 +234,42 @@ body { background:#090B12; color:#F5F4F2; }
 .live-placeholder strong{color:#f4eee9;font-size:13px}
 .live-placeholder span{font-size:10px}
 @media(orientation:portrait){.live-layout{grid-template-columns:minmax(92px,28vw) minmax(130px,36vw) minmax(0,1fr);height:calc(100dvh - 48px)}.live-stage{padding:6px}.live-stage .inline-player{aspect-ratio:4/3}.epg-panel{padding:7px}.channel-panel{padding:7px 5px}.channel-row{padding:6px 4px;gap:5px}.channel-name{font-size:9px}}
+
+
+/* TV ao vivo: player realmente minimizado no canto superior direito */
+.live-stage {
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: 10px 12px;
+}
+.live-stage .inline-player {
+  width: min(100%, 340px);
+  max-width: 340px;
+  align-self: flex-end;
+  flex: 0 0 auto;
+  aspect-ratio: 16 / 9;
+}
+.epg-panel {
+  width: min(100%, 340px);
+  max-width: 340px;
+  flex: 1 1 auto;
+  align-self: flex-end;
+  margin-top: 8px;
+}
+.live-placeholder {
+  width: min(100%, 340px);
+  max-width: 340px;
+  align-self: flex-end;
+}
+@media (orientation: portrait) {
+  .live-stage { padding: 6px; }
+  .live-stage .inline-player {
+    width: min(100%, 300px);
+    max-width: 300px;
+    aspect-ratio: 16 / 9;
+  }
+  .epg-panel, .live-placeholder {
+    width: min(100%, 300px);
+    max-width: 300px;
+  }
+}
