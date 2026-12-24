@@ -1,6 +1,7 @@
 import React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Hls from 'hls.js'
+import mpegts from 'mpegts.js'
 
 const SERVER = '/api'
 const TABS = [{id:'home',label:'Início',icon:'⌂'},{id:'live',label:'TV ao vivo',icon:'▣'},{id:'movies',label:'Filmes',icon:'▤'},{id:'series',label:'Séries',icon:'▥'}]
@@ -29,18 +30,44 @@ function VideoPlayer({ source, title, onClose }) {
     const video = videoRef.current
     if (!video) return
     let hls
+    let tsPlayer
     setError('')
-    if (Hls.isSupported()) {
+    if (source.toLowerCase().endsWith('.ts') && mpegts.isSupported()) {
+      tsPlayer = mpegts.createPlayer(
+        { type: 'mpegts', isLive: true, url: source },
+        { enableWorker: true, enableStashBuffer: false, liveBufferLatencyChasing: true }
+      )
+      tsPlayer.attachMediaElement(video)
+      tsPlayer.on(mpegts.Events.ERROR, (type, detail, info) => {
+        console.error('DUNA TV MPEG-TS:', type, detail, info)
+        setError('Falha na transmissão: ' + (detail || type || 'erro desconhecido'))
+      })
+      tsPlayer.load()
+      tsPlayer.play().catch(() => {})
+    } else if (Hls.isSupported()) {
       hls = new Hls({ enableWorker: true, lowLatencyMode: true, backBufferLength: 30 })
       hls.loadSource(source)
       hls.attachMedia(video)
-      hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) { const status = data.response?.code ? ' | HTTP ' + data.response.code : ''; const detail = data.details || data.type || 'erro desconhecido'; console.error('DUNA TV HLS:', data); setError('Falha na transmissão: ' + detail + status) } })
+      hls.on(Hls.Events.ERROR, (_, data) => {
+        if (data.fatal) {
+          const status = data.response?.code ? ' | HTTP ' + data.response.code : ''
+          const detail = data.details || data.type || 'erro desconhecido'
+          console.error('DUNA TV HLS:', data)
+          setError('Falha na transmissão: ' + detail + status)
+        }
+      })
     } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
       video.src = source
     } else {
       setError('Este navegador não oferece suporte a este formato de transmissão.')
     }
-    return () => { if (hls) hls.destroy(); video.pause(); video.removeAttribute('src'); video.load() }
+    return () => {
+      if (hls) hls.destroy()
+      if (tsPlayer) { tsPlayer.pause(); tsPlayer.unload(); tsPlayer.detachMediaElement(); tsPlayer.destroy() }
+      video.pause()
+      video.removeAttribute('src')
+      video.load()
+    }
   }, [source])
   return <div className="player-layer"><div className="player-top"><strong>{title}</strong><button className="close-player" onClick={onClose}>← Voltar</button></div><video ref={videoRef} controls autoPlay playsInline /><div className="player-error">{error}</div></div>
 }
@@ -68,21 +95,13 @@ export default function App() {
     setBusy(true)
     api(savedUser, savedPass, '').then(data => {
       const info = data.user_info
-      if (String(info?.auth) !== '1' || String(info?.status).toLowerCase() !== 'active') {
-        throw new Error('Login salvo inválido ou expirado.')
-      }
-      if (!cancelled) {
-        setUsername(savedUser)
-        setPassword(savedPass)
-        setLogged(true)
-      }
+      if (String(info?.auth) !== '1' || String(info?.status).toLowerCase() !== 'active') throw new Error('Login salvo inválido ou expirado.')
+      if (!cancelled) { setUsername(savedUser); setPassword(savedPass); setLogged(true) }
     }).catch(() => {
       localStorage.removeItem('duna_tv_username')
       localStorage.removeItem('duna_tv_password')
       if (!cancelled) setNotice('Entre novamente com seu usuário e senha.')
-    }).finally(() => {
-      if (!cancelled) setBusy(false)
-    })
+    }).finally(() => { if (!cancelled) setBusy(false) })
     return () => { cancelled = true }
   }, [])
 
@@ -98,9 +117,8 @@ export default function App() {
       localStorage.setItem('duna_tv_password', password)
       setUsername(username.trim())
       setLogged(true)
-    } catch (error) {
-      setNotice(error.message || 'Não foi possível conectar. Verifique sua internet.')
-    } finally { setBusy(false) }
+    } catch (error) { setNotice(error.message || 'Não foi possível conectar. Verifique sua internet.') }
+    finally { setBusy(false) }
   }
 
   useEffect(() => {
@@ -108,11 +126,7 @@ export default function App() {
     let cancelled = false
     const load = async () => {
       setLoading(true); setNotice('')
-      const config = {
-        live: ['get_live_categories','get_live_streams'],
-        movies: ['get_vod_categories','get_vod_streams'],
-        series: ['get_series_categories','get_series']
-      }[tab]
+      const config = { live: ['get_live_categories','get_live_streams'], movies: ['get_vod_categories','get_vod_streams'], series: ['get_series_categories','get_series'] }[tab]
       try {
         const [cats, list] = await Promise.all([
           api(username.trim(), password, config[0]),
@@ -141,7 +155,7 @@ export default function App() {
       return
     }
     const path = tab === 'live' ? 'live' : 'movie'
-    const ext = tab === 'live' ? 'm3u8' : (item.container_extension || 'mp4')
+    const ext = tab === 'live' ? 'ts' : (item.container_extension || 'mp4')
     setPlayer({title:titleOf(item),url:SERVER + '/' + path + '/' + encodeURIComponent(username.trim()) + '/' + encodeURIComponent(password) + '/' + idOf(item) + '.' + ext})
   }
   function playEpisode(ep) {
