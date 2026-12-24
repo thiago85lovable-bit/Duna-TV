@@ -224,6 +224,7 @@ export default function App() {
               <>
                 <VideoPlayer inline source={player.url} title={player.title} onClose={() => setPlayer(null)} />
                 <section className="epg-panel">
+                  <h2 className="epg-channel-title">{player.title}</h2>
                   <div className="epg-title">PROGRAMAÇÃO</div>
                   {epgLoading ? <div className="epg-empty">Carregando programação…</div> : epg.length ? epg.map((p, i) => (
                     <article className="epg-item" key={p.id || i}>
