@@ -2,6 +2,7 @@ package com.dunatv.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,7 +28,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -42,6 +52,7 @@ private val Dourado = Color(0xFFD6AD62)
 
 data class Categoria(val id: String, val nome: String)
 data class Conteudo(val id: String, val nome: String, val imagem: String, val extensao: String = "")
+data class Episodio(val id: String, val nome: String, val temporada: String, val extensao: String)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,9 +112,8 @@ fun TelaLogin() {
                     Spacer(Modifier.height(20.dp))
                     Button(
                         onClick = {
-                            if (usuario.isBlank() || senha.isBlank()) {
-                                mensagem = "Informe usuário e senha."
-                            } else if (!carregando) {
+                            if (usuario.isBlank() || senha.isBlank()) mensagem = "Informe usuário e senha."
+                            else if (!carregando) {
                                 carregando = true
                                 mensagem = ""
                                 val u = usuario.trim()
@@ -151,6 +161,10 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     var carregando by remember { mutableStateOf(true) }
     var erro by remember { mutableStateOf("") }
     var itemSelecionado by remember { mutableStateOf<Conteudo?>(null) }
+    var episodios by remember { mutableStateOf(emptyList<Episodio>()) }
+    var carregandoEpisodios by remember { mutableStateOf(false) }
+    var erroEpisodios by remember { mutableStateOf("") }
+    var reproducao by remember { mutableStateOf<Pair<String, String>?>(null) }
     val contexto = LocalContext.current
 
     LaunchedEffect(aba, categoriaSelecionada) {
@@ -181,7 +195,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     val params = if (categoriaSelecionada == "all") emptyMap()
                         else mapOf("category_id" to categoriaSelecionada)
                     items = lerConteudos(JSONArray(chamadaXtream(usuario, senha, conteudoAction, params)), aba)
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     falha = "Não foi possível carregar o catálogo. Tente novamente."
                 }
                 contexto.mainExecutor.execute {
@@ -191,6 +205,39 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     carregando = false
                 }
             }
+        }
+    }
+
+    fun abrirConteudo(item: Conteudo) {
+        if (aba == "SÉRIES") {
+            itemSelecionado = item
+            episodios = emptyList()
+            erroEpisodios = ""
+            carregandoEpisodios = true
+            thread {
+                var lista = emptyList<Episodio>()
+                var falha = ""
+                try {
+                    val resposta = JSONObject(chamadaXtream(usuario, senha, "get_series_info", mapOf("series_id" to item.id)))
+                    lista = lerEpisodios(resposta)
+                    if (lista.isEmpty()) falha = "Não foram encontrados episódios para esta série."
+                } catch (_: Exception) {
+                    falha = "Não foi possível carregar os episódios."
+                }
+                contexto.mainExecutor.execute {
+                    episodios = lista
+                    erroEpisodios = falha
+                    carregandoEpisodios = false
+                }
+            }
+        } else {
+            val url = if (aba == "TV AO VIVO") {
+                "$SERVIDOR/live/${enc(usuario)}/${enc(senha)}/${item.id}.ts"
+            } else {
+                val ext = item.extensao.ifBlank { "mp4" }
+                "$SERVIDOR/movie/${enc(usuario)}/${enc(senha)}/${item.id}.$ext"
+            }
+            reproducao = item.nome to url
         }
     }
 
@@ -223,8 +270,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             if (aba == "INÍCIO") {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.Start
+                    verticalArrangement = Arrangement.Center
                 ) {
                     Text("Bem-vindo à Duna TV", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
@@ -253,17 +299,12 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(
-                            selected = categoriaSelecionada == "all",
-                            onClick = { categoriaSelecionada = "all" },
-                            label = { Text("Todos") }
-                        )
+                        FilterChip(selected = categoriaSelecionada == "all",
+                            onClick = { categoriaSelecionada = "all" }, label = { Text("Todos") })
                         categorias.forEach { categoria ->
-                            FilterChip(
-                                selected = categoriaSelecionada == categoria.id,
+                            FilterChip(selected = categoriaSelecionada == categoria.id,
                                 onClick = { categoriaSelecionada = categoria.id },
-                                label = { Text(categoria.nome, maxLines = 1) }
-                            )
+                                label = { Text(categoria.nome, maxLines = 1) })
                         }
                     }
                 }
@@ -293,15 +334,26 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     ) {
                         items(conteudos, key = { "${aba}-${it.id}" }) { item ->
                             Column(
-                                Modifier.fillMaxWidth().clickable { itemSelecionado = item },
+                                Modifier.fillMaxWidth().clickable { abrirConteudo(item) },
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                AsyncImage(
-                                    model = item.imagem.ifBlank { null },
+                                SubcomposeAsyncImage(
+                                    model = ImageRequest.Builder(contexto).data(item.imagem.takeIf { it.isNotBlank() }).crossfade(true).build(),
                                     contentDescription = item.nome,
                                     modifier = Modifier.fillMaxWidth().height(190.dp)
                                         .background(Painel, RoundedCornerShape(10.dp)),
-                                    contentScale = ContentScale.Crop
+                                    contentScale = ContentScale.Crop,
+                                    loading = {
+                                        Box(Modifier.fillMaxSize().background(Painel), contentAlignment = Alignment.Center) {
+                                            CircularProgressIndicator(color = Dourado, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                                        }
+                                    },
+                                    error = {
+                                        Box(Modifier.fillMaxSize().background(Painel), contentAlignment = Alignment.Center) {
+                                            Text(if (aba == "TV AO VIVO") "TV" else "DUNA", color = Dourado,
+                                                fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
                                 )
                                 Spacer(Modifier.height(7.dp))
                                 Text(item.nome, color = Color.White, fontSize = 13.sp,
@@ -319,13 +371,118 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             onDismissRequest = { itemSelecionado = null },
             containerColor = Painel,
             title = { Text(item.nome, color = Color.White) },
-            text = { Text("O catálogo foi carregado. A reprodução será ativada na próxima etapa.", color = Color.LightGray) },
-            confirmButton = {
-                TextButton(onClick = { itemSelecionado = null }) { Text("OK", color = Dourado) }
-            }
+            text = {
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    when {
+                        carregandoEpisodios -> CircularProgressIndicator(color = Dourado)
+                        erroEpisodios.isNotBlank() -> Text(erroEpisodios, color = Color.LightGray)
+                        else -> episodios.forEach { ep ->
+                            TextButton(
+                                onClick = {
+                                    val url = "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
+                                    reproducao = "${ep.temporada} • ${ep.nome}" to url
+                                    itemSelecionado = null
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("${ep.temporada}  •  ${ep.nome}", color = Color.White)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { itemSelecionado = null }) { Text("Fechar", color = Dourado) } }
         )
     }
+
+    reproducao?.let { (titulo, url) ->
+        TelaPlayer(titulo, url, onFechar = { reproducao = null })
+    }
 }
+
+@Composable
+private fun TelaPlayer(titulo: String, url: String, onFechar: () -> Unit) {
+    val contexto = LocalContext.current
+    var falha by remember(url) { mutableStateOf(false) }
+    val player = remember(url) {
+        ExoPlayer.Builder(contexto).build().apply {
+            setMediaItem(MediaItem.fromUri(url))
+            playWhenReady = true
+            prepare()
+            addListener(object : Player.Listener {
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    falha = true
+                }
+            })
+        }
+    }
+
+    BackHandler { onFechar() }
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+
+    Dialog(
+        onDismissRequest = onFechar,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Column(Modifier.fillMaxSize().background(Color.Black)) {
+            Row(
+                Modifier.fillMaxWidth().background(Color(0xFF111111)).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(titulo, color = Color.White, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, modifier = Modifier.weight(1f))
+                TextButton(onClick = onFechar) { Text("FECHAR", color = Dourado) }
+            }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                AndroidView(
+                    factory = { viewContext ->
+                        PlayerView(viewContext).apply {
+                            this.player = player
+                            useController = true
+                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                            setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
+                        }
+                    },
+                    update = { it.player = player },
+                    modifier = Modifier.fillMaxSize()
+                )
+                if (falha) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Não foi possível reproduzir este conteúdo.", color = Color.White)
+                        TextButton(onClick = {
+                            falha = false
+                            player.prepare()
+                            player.play()
+                        }) { Text("Tentar novamente", color = Dourado) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun lerEpisodios(json: JSONObject): List<Episodio> {
+    val resultado = mutableListOf<Episodio>()
+    val temporadas = json.optJSONObject("episodes") ?: return resultado
+    val chaves = temporadas.keys().asSequence().toList().sortedBy { it.toIntOrNull() ?: Int.MAX_VALUE }
+    chaves.forEach { temporada ->
+        val lista = temporadas.optJSONArray(temporada) ?: return@forEach
+        for (i in 0 until lista.length()) {
+            val ep = lista.optJSONObject(i) ?: continue
+            val id = ep.optString("id")
+            if (id.isNotBlank()) {
+                val titulo = ep.optString("title").ifBlank { "Episódio ${i + 1}" }
+                val ext = ep.optString("container_extension").ifBlank { "mp4" }
+                resultado.add(Episodio(id, titulo, "Temporada $temporada", ext))
+            }
+        }
+    }
+    return resultado
+}
+
+private fun enc(valor: String): String = URLEncoder.encode(valor, "UTF-8")
 
 private fun chamadaXtream(
     usuario: String,
@@ -334,12 +491,10 @@ private fun chamadaXtream(
     parametros: Map<String, String> = emptyMap()
 ): String {
     val query = buildList {
-        add("username=" + URLEncoder.encode(usuario, "UTF-8"))
-        add("password=" + URLEncoder.encode(senha, "UTF-8"))
-        if (acao != "get_account_info") add("action=" + URLEncoder.encode(acao, "UTF-8"))
-        parametros.forEach { (k, v) ->
-            add(URLEncoder.encode(k, "UTF-8") + "=" + URLEncoder.encode(v, "UTF-8"))
-        }
+        add("username=" + enc(usuario))
+        add("password=" + enc(senha))
+        if (acao != "get_account_info") add("action=" + enc(acao))
+        parametros.forEach { (k, v) -> add(enc(k) + "=" + enc(v)) }
     }.joinToString("&")
     val conexao = (URL("$SERVIDOR/player_api.php?$query").openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
@@ -350,8 +505,7 @@ private fun chamadaXtream(
     try {
         val codigo = conexao.responseCode
         if (codigo !in 200..299) throw IllegalStateException("HTTP $codigo")
-        val texto = conexao.inputStream.bufferedReader().use { it.readText() }
-        return texto
+        return conexao.inputStream.bufferedReader().use { it.readText() }
     } finally {
         conexao.disconnect()
     }
