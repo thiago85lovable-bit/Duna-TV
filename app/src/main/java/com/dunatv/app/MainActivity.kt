@@ -683,7 +683,7 @@ private fun PlayerDuna(
                         Text(formatos.first { it.first == modoImagem }.second, color = Color.White)
                     }
                     TextButton(onClick = onFechar ?: onTelaCheia) {
-                        Text("✕", color = Color.White, fontSize = 20.sp)
+                        Text("←", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 Row(
