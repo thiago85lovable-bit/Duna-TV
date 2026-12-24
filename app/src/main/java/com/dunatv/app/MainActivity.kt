@@ -275,7 +275,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     Text("Escolha uma seção no menu.", color = Color.LightGray, fontSize = 14.sp)
                 }
             } else if (aba == "TV AO VIVO") {
-                Column(Modifier.weight(0.28f).fillMaxHeight().background(Color(0xFF241C1D)).padding(9.dp)) {
+                Column(Modifier.weight(0.24f).fillMaxHeight().background(Color(0xFF241C1D)).padding(9.dp)) {
                     Text("CATEGORIAS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(start = 5.dp, top = 5.dp, bottom = 9.dp))
                     when {
@@ -292,7 +292,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         }
                     }
                 }
-                Column(Modifier.weight(0.34f).fillMaxHeight().background(Color(0xFF2A2021)).padding(8.dp)) {
+                Column(Modifier.weight(0.28f).fillMaxHeight().background(Color(0xFF2A2021)).padding(8.dp)) {
                     Text("CANAIS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(start = 5.dp, top = 5.dp, bottom = 9.dp))
                     when {
@@ -334,9 +334,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         }
                     }
                 }
-                Column(Modifier.weight(0.38f).fillMaxHeight().background(Color(0xFF21191A)).padding(10.dp)) {
-                    Text("REPRODUZINDO", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(7.dp))
+                Column(Modifier.weight(0.48f).fillMaxHeight().background(Color(0xFF21191A)).padding(6.dp)) {
                     if (canalAtual != null) {
                         MiniPlayerCanal(canalAtual!!.nome, "$SERVIDOR/live/${enc(usuario)}/${enc(senha)}/${canalAtual!!.id}.ts")
                     } else {
@@ -513,7 +511,8 @@ private fun PlayerDuna(
     var taxaBits by remember { mutableLongStateOf(0L) }
     var dadosRecebidos by remember { mutableLongStateOf(0L) }
     var estado by remember { mutableStateOf("Conectando") }
-    var mostrarInfo by remember { mutableStateOf(true) }
+    var mostrarInfo by remember { mutableStateOf(false) }
+    var controlesVisiveis by remember { mutableStateOf(false) }
     var falha by remember { mutableStateOf("") }
     var posicao by remember { mutableLongStateOf(0L) }
     var duracao by remember { mutableLongStateOf(0L) }
@@ -564,6 +563,13 @@ private fun PlayerDuna(
         }
     }
 
+    LaunchedEffect(controlesVisiveis, telaCheia) {
+        if (controlesVisiveis && !telaCheia) {
+            kotlinx.coroutines.delay(3000)
+            controlesVisiveis = false
+        }
+    }
+
     LaunchedEffect(player) {
         while (true) {
             posicao = player.currentPosition.coerceAtLeast(0L)
@@ -593,6 +599,7 @@ private fun PlayerDuna(
         Box(
             Modifier.fillMaxWidth().then(if (telaCheia) Modifier.weight(1f) else Modifier.aspectRatio(16f / 9f))
                 .background(Color.Black, RoundedCornerShape(6.dp))
+                .clickable { if (!telaCheia) controlesVisiveis = true }
         ) {
             AndroidView(
                 factory = { ctx -> PlayerView(ctx).apply {
@@ -605,6 +612,41 @@ private fun PlayerDuna(
                 update = { it.player = player; it.resizeMode = modoImagem },
                 modifier = Modifier.fillMaxSize()
             )
+            if (!telaCheia && controlesVisiveis) {
+                Row(
+                    Modifier.align(Alignment.TopEnd).padding(5.dp)
+                        .background(Color(0xCC100E12), RoundedCornerShape(6.dp))
+                        .clickable {
+                            val idx = formatos.indexOfFirst { it.first == modoImagem }
+                            modoImagem = formatos[(idx + 1) % formatos.size].first
+                            controlesVisiveis = true
+                        }.padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(formatos.first { it.first == modoImagem }.second, color = Color.White, fontSize = 8.sp)
+                }
+                Row(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .background(Color(0xDD100E12)).padding(horizontal = 4.dp, vertical = 1.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    TextButton(onClick = {
+                        if (player.isPlaying) player.pause() else { falha = ""; player.play() }
+                        tocando = player.isPlaying
+                        controlesVisiveis = true
+                    }, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
+                        Text(if (tocando) "Ⅱ PAUSAR" else "▶ PLAY", color = Dourado, fontSize = 8.sp)
+                    }
+                    TextButton(onClick = { mostrarInfo = !mostrarInfo; controlesVisiveis = true },
+                        contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
+                        Text("INFO", color = Color.White, fontSize = 8.sp)
+                    }
+                    TextButton(onClick = onTelaCheia, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
+                        Text("⛶", color = Dourado, fontSize = 13.sp)
+                    }
+                }
+            }
             if (falha.isNotBlank()) {
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Não foi possível reproduzir", color = Color.White, fontSize = 12.sp)
@@ -627,6 +669,7 @@ private fun PlayerDuna(
             }
         }
         Spacer(Modifier.height(5.dp))
+        if (telaCheia) {
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -648,8 +691,9 @@ private fun PlayerDuna(
                 Text("INFO", color = Color.White, fontSize = if (telaCheia) 12.sp else 8.sp)
             }
             TextButton(onClick = onTelaCheia, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                Text(if (telaCheia) "VOLTAR" else "⛶ TELA CHEIA", color = Dourado, fontSize = if (telaCheia) 12.sp else 8.sp)
+                Text("VOLTAR", color = Dourado, fontSize = 12.sp)
             }
+        }
         }
         if (telaCheia) {
             if (duracao > 0L) {
