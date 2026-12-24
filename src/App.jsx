@@ -22,8 +22,9 @@ async function api(user, pass, action, extra = {}) {
 const imageOf = item => item.stream_icon || item.cover || item.movie_image || ''
 const idOf = item => String(item.stream_id ?? item.series_id ?? item.id ?? '')
 const titleOf = item => item.name || item.title || 'Sem título'
+const decodeURIComponentSafe = value => { try { return atob(value) } catch { return value } }
 
-function VideoPlayer({ source, title, onClose }) {
+function VideoPlayer({ source, title, onClose, inline = false }) {
   const videoRef = useRef(null)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -71,7 +72,7 @@ function VideoPlayer({ source, title, onClose }) {
       video.load()
     }
   }, [source])
-  return <div className="player-layer"><div className="player-top"><strong>{title}</strong><button className="close-player" onClick={onClose}>← Voltar</button></div><video ref={videoRef} controls autoPlay playsInline /><div className="player-error">{error}</div></div>
+  return <div className={inline ? 'player-layer inline-player' : 'player-layer'}><div className="player-top"><strong>{title}</strong><button className="close-player" onClick={onClose}>{inline ? 'Parar' : '← Voltar'}</button></div><video ref={videoRef} controls autoPlay playsInline /><div className="player-error">{error}</div></div>
 }
 
 export default function App() {
@@ -88,6 +89,8 @@ export default function App() {
   const [selected, setSelected] = useState(null)
   const [episodes, setEpisodes] = useState([])
   const [player, setPlayer] = useState(null)
+  const [epg, setEpg] = useState([])
+  const [epgLoading, setEpgLoading] = useState(false)
 
   useEffect(() => {
     const savedUser = localStorage.getItem('duna_tv_username')
@@ -143,6 +146,19 @@ export default function App() {
   }, [logged, tab, category, username, password])
 
   const categoryName = useMemo(() => categories.find(c => String(c.category_id) === category)?.category_name || 'Todos', [categories, category])
+
+  useEffect(() => {
+    if (tab !== 'live' || !player) { setEpg([]); return }
+    const channelId = player.channelId
+    if (!channelId) { setEpg([]); return }
+    let cancelled = false
+    setEpgLoading(true)
+    api(username.trim(), password, 'get_short_epg', {stream_id:channelId, limit:4})
+      .then(data => { if (!cancelled) setEpg(Array.isArray(data?.epg_listings) ? data.epg_listings : []) })
+      .catch(() => { if (!cancelled) setEpg([]) })
+      .finally(() => { if (!cancelled) setEpgLoading(false) })
+    return () => { cancelled = true }
+  }, [tab, player?.channelId, username, password])
   const categoryWidth = Math.min(210, Math.max(112, (Math.max(8, ...categories.map(c => (c.category_name || '').length)) * 6.5) + 34))
 
   async function openItem(item) {
@@ -158,7 +174,7 @@ export default function App() {
     }
     const path = tab === 'live' ? 'live' : 'movie'
     const ext = tab === 'live' ? 'ts' : (item.container_extension || 'mp4')
-    setPlayer({title:titleOf(item),url:SERVER + '/' + path + '/' + encodeURIComponent(username.trim()) + '/' + encodeURIComponent(password) + '/' + idOf(item) + '.' + ext})
+    setPlayer({title:titleOf(item),channelId:tab === 'live' ? idOf(item) : null,url:SERVER + '/' + path + '/' + encodeURIComponent(username.trim()) + '/' + encodeURIComponent(password) + '/' + idOf(item) + '.' + ext})
   }
   function playEpisode(ep) {
     const ext = ep.container_extension || 'mp4'
@@ -170,8 +186,8 @@ export default function App() {
   return <div className="app-shell">
     <aside className="sidebar"><div className="sidebar-logo">D</div>{TABS.map(t=><button key={t.id} className={'nav-item '+(tab===t.id?'active':'')} onClick={()=>{setTab(t.id);setCategory('all');setSelected(null);setNotice('')}}><span>{t.icon}</span><small>{t.label}</small></button>)}<button className="logout" onClick={()=>{localStorage.removeItem('duna_tv_username');localStorage.removeItem('duna_tv_password');setLogged(false);setPassword('');setUsername('');setItems([]);setPlayer(null)}}>Sair</button></aside>
     <main className="main-area"><header className="topbar"><div><div className="eyebrow">DUNA TV</div><h1>{TABS.find(t=>t.id===tab)?.label}</h1></div><div className="user-pill">● Conectado</div></header>
-      {tab==='home' ? <section className="welcome"><div className="hero-copy"><span className="eyebrow">BEM-VINDO</span><h2>Seu próximo entretenimento começa aqui.</h2><p>Escolha uma categoria no menu para assistir aos seus canais, filmes e séries.</p><button className="primary" onClick={()=>setTab('live')}>ASSISTIR TV AO VIVO</button></div><div className="hero-art"><div className="hero-orb">D</div><div className="hero-light"></div></div></section> : <section className="catalog-layout"><aside className="category-panel" style={{width:categoryWidth}}><h3>CATEGORIAS</h3><button className={'category '+(category==='all'?'chosen':'')} onClick={()=>setCategory('all')}>Todos</button>{categories.map(c=><button key={c.category_id} className={'category '+(category===String(c.category_id)?'chosen':'')} onClick={()=>setCategory(String(c.category_id))}>{c.category_name}</button>)}</aside><section className="content-panel"><div className="content-heading"><h2>{categoryName}</h2><span>{items.length} itens</span></div>{notice && <div className="notice inline-notice">{notice}</div>}{loading ? <div className="empty">Carregando catálogo…</div> : selected ? <div className="episode-view"><button className="back-link" onClick={()=>setSelected(null)}>← Voltar para séries</button><h2>{titleOf(selected)}</h2><div className="episode-list">{episodes.map(ep=><button key={idOf(ep)} className="episode-row" onClick={()=>playEpisode(ep)}><span>▶</span><div><strong>{titleOf(ep)}</strong><small>Episódio {ep.episode_num || ''}</small></div></button>)}</div></div> : <div className="media-grid">{items.map(item=><button className="media-card" key={idOf(item)} onClick={()=>openItem(item)}><div className="poster">{imageOf(item) ? <img src={imageOf(item)} loading="lazy" /> : <div className="poster-placeholder">DUNA</div>}<span className="play-badge">▶</span></div><strong>{titleOf(item)}</strong></button>)}</div>}</section></section>}
+      {tab==='home' ? <section className="welcome"><div className="hero-copy"><span className="eyebrow">BEM-VINDO</span><h2>Seu próximo entretenimento começa aqui.</h2><p>Escolha uma categoria no menu para assistir aos seus canais, filmes e séries.</p><button className="primary" onClick={()=>setTab('live')}>ASSISTIR TV AO VIVO</button></div><div className="hero-art"><div className="hero-orb">D</div><div className="hero-light"></div></div></section> : tab==='live' ? <section className="live-layout"><aside className="category-panel live-categories" style={{width:categoryWidth}}><h3>CATEGORIAS</h3><button className={'category '+(category==='all'?'chosen':'')} onClick={()=>setCategory('all')}>Todos</button>{categories.map(c=><button key={c.category_id} className={'category '+(category===String(c.category_id)?'chosen':'')} onClick={()=>setCategory(String(c.category_id))}>{c.category_name}</button>)}</aside><section className="channel-panel"><div className="content-heading"><h2>{categoryName}</h2><span>{items.length} canais</span></div>{notice && <div className="notice inline-notice">{notice}</div>}{loading ? <div className="empty">Carregando canais…</div> : items.map(item=><button key={idOf(item)} className={'channel-row '+(player?.channelId===idOf(item)?'playing':'')} onClick={()=>openItem(item)}><span className="channel-number">▶</span><span className="channel-name">{titleOf(item)}</span>{player?.channelId===idOf(item) && <span className="live-dot">●</span>}</button>)}</section><section className="live-stage">{player ? <><VideoPlayer inline source={player.url} title={player.title} onClose={()=>setPlayer(null)} /><section className="epg-panel"><div className="epg-title">PROGRAMAÇÃO</div>{epgLoading ? <div className="epg-empty">Carregando programação…</div> : epg.length ? epg.map((p,i)=><article className="epg-item" key={p.id || i}><div className="epg-time">{p.start || ''}{p.end ? ' – '+p.end : ''}</div><strong>{p.title ? decodeURIComponentSafe(p.title) : 'Programação'}</strong>{p.description && <p>{decodeURIComponentSafe(p.description)}</p>}</article>) : <div className="epg-empty">Informações de programação indisponíveis para este canal.</div>}</section></> : <div className="live-placeholder"><div className="placeholder-play">▶</div><strong>Selecione um canal</strong><span>O player e a programação aparecerão aqui.</span></div>}</section></section> : <section className="catalog-layout"><aside className="category-panel" style={{width:categoryWidth}}><h3>CATEGORIAS</h3><button className={'category '+(category==='all'?'chosen':'')} onClick={()=>setCategory('all')}>Todos</button>{categories.map(c=><button key={c.category_id} className={'category '+(category===String(c.category_id)?'chosen':'')} onClick={()=>setCategory(String(c.category_id))}>{c.category_name}</button>)}</aside><section className="content-panel"><div className="content-heading"><h2>{categoryName}</h2><span>{items.length} itens</span></div>{notice && <div className="notice inline-notice">{notice}</div>}{loading ? <div className="empty">Carregando catálogo…</div> : selected ? <div className="episode-view"><button className="back-link" onClick={()=>setSelected(null)}>← Voltar para séries</button><h2>{titleOf(selected)}</h2><div className="episode-list">{episodes.map(ep=><button key={idOf(ep)} className="episode-row" onClick={()=>playEpisode(ep)}><span>▶</span><div><strong>{titleOf(ep)}</strong><small>Episódio {ep.episode_num || ''}</small></div></button>)}</div></div> : <div className="media-grid">{items.map(item=><button className="media-card" key={idOf(item)} onClick={()=>openItem(item)}><div className="poster">{imageOf(item) ? <img src={imageOf(item)} loading="lazy" /> : <div className="poster-placeholder">DUNA</div>}<span className="play-badge">▶</span></div><strong>{titleOf(item)}</strong></button>)}</section></section>}
     </main>
-    {player && <VideoPlayer source={player.url} title={player.title} onClose={()=>setPlayer(null)} />}
+    {player && tab !== 'live' && <VideoPlayer source={player.url} title={player.title} onClose={()=>setPlayer(null)} />}
   </div>
 }
