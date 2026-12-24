@@ -1,6 +1,8 @@
 package com.dunatv.app
 
 import android.os.Bundle
+import android.view.View
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -25,12 +27,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -585,7 +589,100 @@ private fun PlayerDuna(
         AspectRatioFrameLayout.RESIZE_MODE_ZOOM to "ZOOM"
     )
 
-    Column(modifier.background(Color(0xFF111014), RoundedCornerShape(10.dp)).padding(if (telaCheia) 12.dp else 7.dp)) {
+    if (telaCheia) {
+        val view = LocalView.current
+        val dialogWindow = (view.parent as? DialogWindowProvider)?.window
+        DisposableEffect(dialogWindow) {
+            val window = dialogWindow
+            val oldFlags = window?.decorView?.systemUiVisibility ?: 0
+            window?.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+            window?.decorView?.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            )
+            onDispose {
+                window?.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                window?.decorView?.systemUiVisibility = oldFlags
+            }
+        }
+        LaunchedEffect(controlesVisiveis) {
+            if (controlesVisiveis) {
+                kotlinx.coroutines.delay(3000)
+                controlesVisiveis = false
+            }
+        }
+        Box(Modifier.fillMaxSize().background(Color.Black).clickable {
+            controlesVisiveis = !controlesVisiveis
+        }) {
+            AndroidView(
+                factory = { ctx -> PlayerView(ctx).apply {
+                    this.player = player
+                    useController = false
+                    resizeMode = modoImagem
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
+                    setShutterBackgroundColor(android.graphics.Color.BLACK)
+                    setKeepContentOnPlayerReset(true)
+                } },
+                update = { it.player = player; it.resizeMode = modoImagem },
+                modifier = Modifier.fillMaxSize()
+            )
+            if (falha.isNotBlank()) {
+                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Não foi possível reproduzir", color = Color.White)
+                    Text(falha, color = Color.LightGray, fontSize = 11.sp)
+                    TextButton(onClick = { falha = ""; player.prepare(); player.play() }) {
+                        Text("TENTAR NOVAMENTE", color = Dourado)
+                    }
+                }
+            }
+            if (controlesVisiveis) {
+                Row(
+                    Modifier.align(Alignment.TopEnd).fillMaxWidth()
+                        .background(Color(0x99000000)).padding(10.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = {
+                        val idx = formatos.indexOfFirst { it.first == modoImagem }
+                        modoImagem = formatos[(idx + 1) % formatos.size].first
+                    }) {
+                        Text(formatos.first { it.first == modoImagem }.second, color = Color.White)
+                    }
+                    TextButton(onClick = onFechar ?: onTelaCheia) {
+                        Text("✕", color = Color.White, fontSize = 20.sp)
+                    }
+                }
+                Row(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .background(Color(0x99000000)).padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    TextButton(onClick = {
+                        if (player.isPlaying) player.pause() else { falha = ""; player.play() }
+                    }) {
+                        Text(if (tocando) "Ⅱ  PAUSAR" else "▶  REPRODUZIR", color = Color.White, fontSize = 16.sp)
+                    }
+                    Spacer(Modifier.width(18.dp))
+                    TextButton(onClick = { mostrarInfo = !mostrarInfo }) {
+                        Text("INFO", color = Dourado)
+                    }
+                }
+                if (mostrarInfo) {
+                    Text(
+                        "${estado}  •  ${resolucao}  •  Rede ${formatarVelocidade(velocidadeRede)}",
+                        Modifier.align(Alignment.BottomCenter).padding(bottom = 62.dp)
+                            .background(Color(0x99000000), RoundedCornerShape(6.dp)).padding(8.dp),
+                        color = Color.White, fontSize = 11.sp
+                    )
+                }
+            }
+        }
+        return
+    }
+
+    Column(modifier.background(Color(0xFF111014), RoundedCornerShape(10.dp)).padding(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(7.dp).background(if (tocando) Color(0xFF55D68B) else Dourado, RoundedCornerShape(50)))
             Spacer(Modifier.width(7.dp))
