@@ -2,11 +2,11 @@ import React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Hls from 'hls.js'
 
-const SERVER = 'http://alp2.x500.cloud'
+const SERVER = '/api'
 const TABS = [{id:'home',label:'Início',icon:'⌂'},{id:'live',label:'TV ao vivo',icon:'▣'},{id:'movies',label:'Filmes',icon:'▤'},{id:'series',label:'Séries',icon:'▥'}]
 
 function apiUrl(user, pass, action, extra = {}) {
-  const url = new URL(SERVER + '/player_api.php')
+  const url = new URL(SERVER + '/player_api.php', window.location.origin)
   url.searchParams.set('username', user)
   url.searchParams.set('password', pass)
   if (action) url.searchParams.set('action', action)
