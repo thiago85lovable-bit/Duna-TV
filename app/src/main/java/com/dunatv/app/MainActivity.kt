@@ -462,8 +462,9 @@ private fun CategoriaLinha(nome: String, selecionada: Boolean, onClick: () -> Un
 
 @Composable
 private fun MiniPlayerCanal(titulo: String, url: String) {
+    val contexto = LocalContext.current
     var telaCheia by remember { mutableStateOf(false) }
-    val player = remember(url) { criarPlayer(LocalContext.current, url) }
+    val player = remember(url) { criarPlayer(contexto, url) }
     DisposableEffect(player) { onDispose { player.release() } }
     PlayerDuna(
         titulo = titulo,
@@ -545,7 +546,6 @@ private fun PlayerDuna(
                 bitrateEstimate: Long
             ) {
                 velocidadeRede = bitrateEstimate
-                dadosRecebidos += totalBytesLoaded
             }
             override fun onLoadCompleted(
                 eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
