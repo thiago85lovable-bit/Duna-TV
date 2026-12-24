@@ -13,3 +13,193 @@ body { min-height:100dvh; }
 .login-screen { min-height:100dvh; padding:max(24px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); }
 .player-layer { padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .player-layer video { flex:1; min-height:0; height:auto; }
+
+
+/* Identidade visual e proporções alinhadas à APK Duna TV */
+:root {
+  color-scheme: dark;
+  --gold: #D6AD62;
+  --orange: #E58A59;
+  --panel: #151925;
+  --muted: #aaa1a0;
+}
+html, body, #root { background:#090B12; }
+body { background:#090B12; color:#F5F4F2; }
+.login-screen {
+  background: radial-gradient(ellipse at 50% 12%, #1c2435 0%, #090B12 62%);
+}
+.login-card {
+  background:#151925;
+  border-color:#293044;
+  border-radius:20px;
+  box-shadow:0 24px 80px #0009;
+}
+.login-card input {
+  background:#090B12;
+  border-color:#343b4e;
+}
+.primary {
+  background:#D6AD62;
+  color:#090B12;
+  border-radius:10px;
+}
+.app-shell {
+  background:#21191A;
+  min-height:100dvh;
+}
+.sidebar {
+  width:58px;
+  padding:12px 4px;
+  gap:10px;
+  background:#171314;
+  border-right:0;
+}
+.sidebar-logo {
+  width:34px;
+  height:34px;
+  font-size:20px;
+  margin-bottom:8px;
+  background:#D6AD62;
+}
+.nav-item {
+  min-height:54px;
+  border-radius:5px;
+  gap:3px;
+  color:#E4DCDD;
+}
+.nav-item span { font-size:17px; }
+.nav-item small { font-size:8px; }
+.nav-item.active {
+  background:#E58A59;
+  color:#241916;
+}
+.logout { font-size:10px; }
+.main-area {
+  min-width:0;
+  padding:0;
+  background:#21191A;
+}
+.topbar {
+  padding:10px 14px 8px;
+  margin:0;
+  background:#21191A;
+  border-bottom:1px solid #302526;
+}
+.topbar h1 { font-size:18px; }
+.eyebrow { color:#D6AD62; letter-spacing:2px; }
+.user-pill {
+  border-color:#3b3030;
+  background:#151925;
+  color:#d6ccc7;
+}
+.catalog-layout {
+  flex:1;
+  min-height:0;
+  gap:0;
+  background:#21191A;
+}
+.category-panel {
+  flex-shrink:0;
+  max-height:none;
+  border:0;
+  border-right:1px solid #382d2d;
+  border-radius:0;
+  background:#241C1D;
+  padding:9px;
+}
+.category-panel h3 {
+  font-size:13px;
+  color:#fff;
+  margin:5px 5px 9px;
+}
+.category {
+  border-radius:4px;
+  color:#E4DCDD;
+  font-size:10px;
+  padding:10px 8px;
+  margin:2px 0;
+}
+.category.chosen {
+  background:#E58A59;
+  color:#281B17;
+}
+.content-panel {
+  flex:1;
+  min-width:0;
+  max-height:none;
+  overflow:auto;
+  border:0;
+  border-radius:0;
+  background:#2A2021;
+  padding:10px;
+}
+.content-heading {
+  border-bottom:1px solid #443536;
+  padding:3px 5px 9px;
+  margin-bottom:10px;
+}
+.content-heading h2 { color:#fff; font-size:13px; }
+.content-heading span { color:#b9aeb0; }
+.media-grid {
+  grid-template-columns:repeat(auto-fill,minmax(clamp(86px, 11vw, 132px),1fr));
+  gap:10px;
+}
+.poster {
+  border-radius:5px;
+  border-color:#443536;
+  background:#171314;
+}
+.poster-placeholder {
+  background:linear-gradient(145deg,#302526,#151925);
+  color:#D6AD62;
+}
+.media-card { color:#fff; }
+.media-card strong { font-size:10px; }
+.play-badge { background:#D6AD62; color:#090B12; }
+.episode-row {
+  background:#151925;
+  border-color:#3b3030;
+  border-radius:5px;
+}
+.back-link { color:#D6AD62; }
+.notice {
+  border-color:#794c3c;
+  background:#3a211d;
+}
+.welcome {
+  margin:14px;
+  border-color:#3c2e28;
+  background:radial-gradient(circle at 78% 50%,#302526 0,#21191A 45%,#151925 100%);
+}
+.hero-orb {
+  background:linear-gradient(145deg,#E8C77F,#D6AD62);
+}
+.player-layer {
+  background:#000;
+}
+.player-top {
+  background:#090B12;
+}
+.close-player {
+  background:#D6AD62;
+  color:#090B12;
+  border-color:#D6AD62;
+}
+@media (max-width:700px) {
+  .sidebar { width:58px; padding:10px 4px; }
+  .main-area { padding:0; }
+  .topbar { padding:8px 10px; }
+  .catalog-layout { gap:0; }
+  .category-panel { padding:8px 6px; }
+  .content-panel { padding:8px; }
+  .media-grid { grid-template-columns:repeat(auto-fill,minmax(86px,1fr)); gap:9px; }
+}
+@media (orientation:landscape) {
+  .app-shell { min-height:100dvh; }
+  .catalog-layout { height:calc(100dvh - 54px); }
+}
+@media (orientation:portrait) {
+  .app-shell { min-height:100dvh; }
+  .catalog-layout { min-height:calc(100dvh - 48px); }
+  .category-panel,.content-panel { max-height:none; }
+}
