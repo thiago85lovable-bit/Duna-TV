@@ -1,0 +1,131 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import Hls from 'hls.js'
+
+const SERVER = 'http://alp2.x500.cloud'
+const TABS = [{id:'home',label:'Início',icon:'⌂'},{id:'live',label:'TV ao vivo',icon:'▣'},{id:'movies',label:'Filmes',icon:'▤'},{id:'series',label:'Séries',icon:'▥'}]
+
+function apiUrl(user, pass, action, extra = {}) {
+  const url = new URL(SERVER + '/player_api.php')
+  url.searchParams.set('username', user)
+  url.searchParams.set('password', pass)
+  if (action) url.searchParams.set('action', action)
+  Object.entries(extra).forEach(([key,value]) => url.searchParams.set(key, value))
+  return url.toString()
+}
+async function api(user, pass, action, extra = {}) {
+  const response = await fetch(apiUrl(user, pass, action, extra))
+  if (!response.ok) throw new Error('Falha ao consultar o servidor.')
+  return response.json()
+}
+const imageOf = item => item.stream_icon || item.cover || item.movie_image || ''
+const idOf = item => String(item.stream_id ?? item.series_id ?? item.id ?? '')
+const titleOf = item => item.name || item.title || 'Sem título'
+
+function VideoPlayer({ source, title, onClose }) {
+  const videoRef = useRef(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    let hls
+    setError('')
+    if (Hls.isSupported()) {
+      hls = new Hls({ enableWorker: true, lowLatencyMode: true, backBufferLength: 30 })
+      hls.loadSource(source)
+      hls.attachMedia(video)
+      hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) setError('Não foi possível reproduzir este conteúdo neste navegador.') })
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = source
+    } else {
+      setError('Este navegador não oferece suporte a este formato de transmissão.')
+    }
+    return () => { if (hls) hls.destroy(); video.pause(); video.removeAttribute('src'); video.load() }
+  }, [source])
+  return <div className="player-layer"><div className="player-top"><strong>{title}</strong><button className="close-player" onClick={onClose}>← Voltar</button></div><video ref={videoRef} controls autoPlay playsInline /><div className="player-error">{error}</div></div>
+}
+
+export default function App() {
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [logged, setLogged] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [tab, setTab] = useState('home')
+  const [categories, setCategories] = useState([])
+  const [category, setCategory] = useState('all')
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [selected, setSelected] = useState(null)
+  const [episodes, setEpisodes] = useState([])
+  const [player, setPlayer] = useState(null)
+
+  async function login(event) {
+    event.preventDefault()
+    if (!username.trim() || !password) { setNotice('Informe usuário e senha.'); return }
+    setBusy(true); setNotice('')
+    try {
+      const data = await api(username.trim(), password, '')
+      const info = data.user_info
+      if (String(info?.auth) !== '1' || String(info?.status).toLowerCase() !== 'active') throw new Error('Usuário ou senha inválidos/inativos.')
+      setLogged(true)
+    } catch (error) {
+      setNotice(error.message || 'Não foi possível conectar. Verifique sua internet.')
+    } finally { setBusy(false) }
+  }
+
+  useEffect(() => {
+    if (!logged || tab === 'home') return
+    let cancelled = false
+    const load = async () => {
+      setLoading(true); setNotice('')
+      const config = {
+        live: ['get_live_categories','get_live_streams'],
+        movies: ['get_vod_categories','get_vod_streams'],
+        series: ['get_series_categories','get_series']
+      }[tab]
+      try {
+        const [cats, list] = await Promise.all([
+          api(username.trim(), password, config[0]),
+          api(username.trim(), password, config[1], category === 'all' ? {} : {category_id:category})
+        ])
+        if (!cancelled) { setCategories(Array.isArray(cats) ? cats : []); setItems(Array.isArray(list) ? list : []) }
+      } catch (error) { if (!cancelled) setNotice(error.message || 'Erro ao carregar catálogo.') }
+      finally { if (!cancelled) setLoading(false) }
+    }
+    load()
+    return () => { cancelled = true }
+  }, [logged, tab, category, username, password])
+
+  const categoryName = useMemo(() => categories.find(c => String(c.category_id) === category)?.category_name || 'Todos', [categories, category])
+  const categoryWidth = Math.min(245, Math.max(142, (Math.max(8, ...categories.map(c => (c.category_name || '').length)) * 7.2) + 34))
+
+  async function openItem(item) {
+    if (tab === 'series') {
+      setSelected(item); setEpisodes([]); setNotice('')
+      try {
+        const data = await api(username.trim(), password, 'get_series_info', {series_id:idOf(item)})
+        const all = Object.values(data.episodes || {}).flat().sort((a,b) => Number(a.episode_num || 0) - Number(b.episode_num || 0))
+        setEpisodes(all)
+        if (!all.length) setNotice('Não foram encontrados episódios para esta série.')
+      } catch { setNotice('Não foi possível carregar os episódios.') }
+      return
+    }
+    const path = tab === 'live' ? 'live' : 'movie'
+    const ext = tab === 'live' ? 'm3u8' : (item.container_extension || 'mp4')
+    setPlayer({title:titleOf(item),url:SERVER + '/' + path + '/' + encodeURIComponent(username.trim()) + '/' + encodeURIComponent(password) + '/' + idOf(item) + '.' + ext})
+  }
+  function playEpisode(ep) {
+    const ext = ep.container_extension || 'mp4'
+    setPlayer({title:titleOf(selected) + ' • ' + titleOf(ep),url:SERVER + '/series/' + encodeURIComponent(username.trim()) + '/' + encodeURIComponent(password) + '/' + idOf(ep) + '.' + ext})
+  }
+
+  if (!logged) return <main className="login-screen"><div className="login-card"><div className="brand-mark">D</div><div className="brand">DUNA <span>TV</span></div><p className="muted">Seu entretenimento em um só lugar.</p><form onSubmit={login}><label>Usuário<input autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} placeholder="Digite seu usuário" /></label><label>Senha<input autoComplete="current-password" type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Digite sua senha" /></label>{notice && <div className="notice">{notice}</div>}<button className="primary full" disabled={busy}>{busy ? 'CONECTANDO…' : 'ENTRAR'}</button></form><small>Servidor configurado automaticamente</small></div></main>
+
+  return <div className="app-shell">
+    <aside className="sidebar"><div className="sidebar-logo">D</div>{TABS.map(t=><button key={t.id} className={'nav-item '+(tab===t.id?'active':'')} onClick={()=>{setTab(t.id);setCategory('all');setSelected(null);setNotice('')}}><span>{t.icon}</span><small>{t.label}</small></button>)}<button className="logout" onClick={()=>{setLogged(false);setPassword('');setItems([]);setPlayer(null)}}>Sair</button></aside>
+    <main className="main-area"><header className="topbar"><div><div className="eyebrow">DUNA TV</div><h1>{TABS.find(t=>t.id===tab)?.label}</h1></div><div className="user-pill">● Conectado</div></header>
+      {tab==='home' ? <section className="welcome"><div className="hero-copy"><span className="eyebrow">BEM-VINDO</span><h2>Seu próximo entretenimento começa aqui.</h2><p>Escolha uma categoria no menu para assistir aos seus canais, filmes e séries.</p><button className="primary" onClick={()=>setTab('live')}>ASSISTIR TV AO VIVO</button></div><div className="hero-art"><div className="hero-orb">D</div><div className="hero-light"></div></div></section> : <section className="catalog-layout"><aside className="category-panel" style={{width:categoryWidth}}><h3>CATEGORIAS</h3><button className={'category '+(category==='all'?'chosen':'')} onClick={()=>setCategory('all')}>Todos</button>{categories.map(c=><button key={c.category_id} className={'category '+(category===String(c.category_id)?'chosen':'')} onClick={()=>setCategory(String(c.category_id))}>{c.category_name}</button>)}</aside><section className="content-panel"><div className="content-heading"><h2>{categoryName}</h2><span>{items.length} itens</span></div>{notice && <div className="notice inline-notice">{notice}</div>}{loading ? <div className="empty">Carregando catálogo…</div> : selected ? <div className="episode-view"><button className="back-link" onClick={()=>setSelected(null)}>← Voltar para séries</button><h2>{titleOf(selected)}</h2><div className="episode-list">{episodes.map(ep=><button key={idOf(ep)} className="episode-row" onClick={()=>playEpisode(ep)}><span>▶</span><div><strong>{titleOf(ep)}</strong><small>Episódio {ep.episode_num || ''}</small></div></button>)}</div></div> : <div className="media-grid">{items.map(item=><button className="media-card" key={idOf(item)} onClick={()=>openItem(item)}><div className="poster">{imageOf(item) ? <img src={imageOf(item)} loading="lazy" /> : <div className="poster-placeholder">DUNA</div>}<span className="play-badge">▶</span></div><strong>{titleOf(item)}</strong></button>)}</div>}</section></section>}
+    </main>
+    {player && <VideoPlayer source={player.url} title={player.title} onClose={()=>setPlayer(null)} />}
+  </div>
+}
