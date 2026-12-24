@@ -31,10 +31,11 @@ function VideoPlayer({ source, title, onClose }) {
     if (!video) return
     let hls
     let tsPlayer
+    const absoluteSource = new URL(source, window.location.href).toString()
     setError('')
     if (source.toLowerCase().endsWith('.ts') && mpegts.isSupported()) {
       tsPlayer = mpegts.createPlayer(
-        { type: 'mpegts', isLive: true, url: source },
+        { type: 'mpegts', isLive: true, url: absoluteSource },
         { enableWorker: true, enableStashBuffer: false, liveBufferLatencyChasing: true }
       )
       tsPlayer.attachMediaElement(video)
@@ -47,7 +48,7 @@ function VideoPlayer({ source, title, onClose }) {
       tsPlayer.play().catch(() => {})
     } else if (Hls.isSupported()) {
       hls = new Hls({ enableWorker: true, lowLatencyMode: true, backBufferLength: 30 })
-      hls.loadSource(source)
+      hls.loadSource(absoluteSource)
       hls.attachMedia(video)
       hls.on(Hls.Events.ERROR, (_, data) => {
         if (data.fatal) {
@@ -58,7 +59,7 @@ function VideoPlayer({ source, title, onClose }) {
         }
       })
     } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = source
+      video.src = absoluteSource
     } else {
       setError('Este navegador não oferece suporte a este formato de transmissão.')
     }
