@@ -481,7 +481,7 @@ private fun MiniPlayerCanal(titulo: String, url: String) {
             setOnClickListener { telaCheia = true }
         } },
         update = { it.player = player },
-        modifier = Modifier.fillMaxWidth().weight(0.52f).background(Color.Black, RoundedCornerShape(5.dp))
+        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black, RoundedCornerShape(5.dp))
     )
     Text(titulo, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 5.dp))
     Text("Toque no vídeo para ampliar", color = Color.LightGray, fontSize = 9.sp)
