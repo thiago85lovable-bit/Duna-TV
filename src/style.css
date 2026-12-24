@@ -463,3 +463,75 @@ body { background:#090B12; color:#F5F4F2; }
   .live-stage .inline-player { width:100%; max-width:none; }
   .epg-panel,.live-placeholder { width:100%; max-width:none; }
 }
+
+
+/* Refinamento de proporções e remoção da faixa inferior */
+@media (min-width: 701px) {
+  .app-shell {
+    height:100dvh;
+    min-height:0;
+    overflow:hidden;
+    background:#171329;
+  }
+  .sidebar {
+    height:88px;
+    min-height:88px;
+    flex:0 0 88px;
+    padding:20px 2.5vw 12px;
+    gap:12px;
+  }
+  .nav-item {
+    width:174px;
+    flex-basis:174px;
+    min-height:52px;
+    border-radius:12px;
+    padding:0 17px;
+  }
+  .nav-item small { font-size:19px; }
+  .main-area {
+    height:auto;
+    flex:1 1 0;
+    min-height:0;
+    padding:0 2.5vw;
+    overflow:hidden;
+    background:#171329;
+  }
+  .live-layout {
+    height:100%;
+    min-height:0;
+    grid-template-columns:minmax(0,18.2fr) minmax(0,23.5fr) minmax(0,58.3fr);
+    gap:16px;
+    overflow:hidden;
+  }
+  .live-categories h3,
+  .channel-panel .content-heading h2 {
+    font-size:17px;
+    margin-bottom:12px;
+  }
+  .live-categories .category {
+    min-height:56px;
+    margin-bottom:9px;
+    padding:0 16px;
+    border-radius:11px;
+    font-size:17px;
+  }
+  .channel-row {
+    min-height:56px;
+    margin-bottom:9px;
+    padding:0 16px;
+    border-radius:11px;
+  }
+  .channel-number,.channel-name { font-size:16px; }
+  .live-stage { padding:32px 0 0 2px; }
+  .live-stage .inline-player { border-radius:11px; }
+  .epg-panel { margin-top:14px; }
+  .epg-channel-title { font-size:24px; margin-bottom:8px; }
+  .epg-item {
+    min-height:46px;
+    margin-bottom:7px;
+    padding:0 16px;
+    border-radius:10px;
+    grid-template-columns:82px minmax(0,1fr) auto;
+  }
+  .epg-time,.epg-item strong { font-size:16px; }
+}
