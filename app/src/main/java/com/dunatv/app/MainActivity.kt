@@ -595,7 +595,16 @@ private fun PlayerDuna(
         DisposableEffect(dialogWindow) {
             val window = dialogWindow
             val oldFlags = window?.decorView?.systemUiVisibility ?: 0
+            val oldWidth = window?.attributes?.width ?: WindowManager.LayoutParams.MATCH_PARENT
+            val oldHeight = window?.attributes?.height ?: WindowManager.LayoutParams.MATCH_PARENT
             window?.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+            window?.setBackgroundDrawableResource(android.R.color.black)
+            window?.setDimAmount(0f)
+            window?.setLayout(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT
+            )
+            window?.decorView?.setPadding(0, 0, 0, 0)
             window?.decorView?.systemUiVisibility = (
                 View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
@@ -603,6 +612,7 @@ private fun PlayerDuna(
             )
             onDispose {
                 window?.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                window?.setLayout(oldWidth, oldHeight)
                 window?.decorView?.systemUiVisibility = oldFlags
             }
         }
