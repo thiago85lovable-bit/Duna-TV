@@ -3,7 +3,7 @@
   "short_name": "Duna TV",
   "description": "Seu entretenimento em um só lugar.",
   "start_url": "/",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#100d0e",
   "theme_color": "#d6ad62",
@@ -14,5 +14,12 @@
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
-  ]
+  ],
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  }
 }
