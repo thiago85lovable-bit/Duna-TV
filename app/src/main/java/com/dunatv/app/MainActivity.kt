@@ -4,7 +4,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -19,8 +24,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -31,6 +39,9 @@ private const val SERVIDOR = "http://alp2.x500.cloud"
 private val Fundo = Color(0xFF090B12)
 private val Painel = Color(0xFF151925)
 private val Dourado = Color(0xFFD6AD62)
+
+data class Categoria(val id: String, val nome: String)
+data class Conteudo(val id: String, val nome: String, val imagem: String, val extensao: String = "")
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,170 +59,253 @@ fun TelaLogin() {
     var autenticado by remember { mutableStateOf(false) }
     val contexto = LocalContext.current
 
+    if (autenticado) {
+        TelaCatalogo(usuario.trim(), senha)
+        return
+    }
+
     MaterialTheme {
-        Box(
-            modifier = Modifier.fillMaxSize().background(Fundo),
-            contentAlignment = Alignment.Center
-        ) {
+        Box(Modifier.fillMaxSize().background(Fundo), contentAlignment = Alignment.Center) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 520.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 18.dp),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp)
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    "DUNA TV",
-                    color = Dourado,
-                    fontSize = 38.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 7.sp
-                )
+                Text("DUNA TV", color = Dourado, fontSize = 38.sp, fontWeight = FontWeight.Black, letterSpacing = 7.sp)
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    if (autenticado) "Acesso autorizado" else "Seu entretenimento em um só lugar.",
-                    color = Color.LightGray,
-                    fontSize = 15.sp
-                )
+                Text("Seu entretenimento em um só lugar.", color = Color.LightGray, fontSize = 15.sp)
                 Spacer(Modifier.height(22.dp))
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Painel, RoundedCornerShape(20.dp))
-                        .padding(24.dp)
-                ) {
-                    Text(
-                        if (autenticado) "Bem-vindo!" else "Entrar",
-                        color = Color.White,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                Column(Modifier.fillMaxWidth().background(Painel, RoundedCornerShape(20.dp)).padding(24.dp)) {
+                    Text("Entrar", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        if (autenticado) "Sua conta foi validada com sucesso." else "Digite seu usuário e senha para continuar.",
-                        color = Color.Gray,
-                        fontSize = 14.sp
+                    Text("Digite seu usuário e senha para continuar.", color = Color.Gray, fontSize = 14.sp)
+                    Spacer(Modifier.height(20.dp))
+                    OutlinedTextField(
+                        value = usuario, onValueChange = { usuario = it; mensagem = "" },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Usuário") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
+                        colors = campoCores()
                     )
-                    if (!autenticado) {
-                        Spacer(Modifier.height(20.dp))
-                        OutlinedTextField(
-                            value = usuario,
-                            onValueChange = { usuario = it; mensagem = "" },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Usuário") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Text,
-                                imeAction = ImeAction.Next
-                            ),
-                            colors = campoCores()
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        OutlinedTextField(
-                            value = senha,
-                            onValueChange = { senha = it; mensagem = "" },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Senha") },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Password,
-                                imeAction = ImeAction.Done
-                            ),
-                            colors = campoCores()
-                        )
-                    }
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = senha, onValueChange = { senha = it; mensagem = "" },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Senha") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                        colors = campoCores()
+                    )
                     if (mensagem.isNotBlank()) {
                         Spacer(Modifier.height(12.dp))
                         Text(mensagem, color = Color(0xFFFF8A80), fontSize = 13.sp)
                     }
                     Spacer(Modifier.height(20.dp))
-                    if (autenticado) {
-                        Button(
-                            onClick = {
-                                autenticado = false
-                                usuario = ""
-                                senha = ""
+                    Button(
+                        onClick = {
+                            if (usuario.isBlank() || senha.isBlank()) {
+                                mensagem = "Informe usuário e senha."
+                            } else if (!carregando) {
+                                carregando = true
                                 mensagem = ""
-                            },
-                            modifier = Modifier.fillMaxWidth().height(54.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Dourado,
-                                contentColor = Color.Black
-                            )
-                        ) { Text("SAIR", fontWeight = FontWeight.Bold, letterSpacing = 2.sp) }
-                    } else {
-                        Button(
-                            onClick = {
-                                if (usuario.isBlank() || senha.isBlank()) {
-                                    mensagem = "Informe usuário e senha."
-                                } else if (!carregando) {
-                                    carregando = true
-                                    mensagem = ""
-                                    val u = usuario.trim()
-                                    val s = senha
-                                    thread {
-                                        var resultado = ""
-                                        var sucesso = false
-                                        try {
-                                            val url = URL(
-                                                "$SERVIDOR/player_api.php?username=" +
-                                                    URLEncoder.encode(u, "UTF-8") +
-                                                    "&password=" + URLEncoder.encode(s, "UTF-8")
-                                            )
-                                            val conexao = (url.openConnection() as HttpURLConnection).apply {
-                                                requestMethod = "GET"
-                                                connectTimeout = 15000
-                                                readTimeout = 15000
-                                                setRequestProperty("Accept", "application/json")
-                                            }
-                                            try {
-                                                val codigo = conexao.responseCode
-                                                val fluxo = if (codigo in 200..299) conexao.inputStream else conexao.errorStream
-                                                val resposta = fluxo.bufferedReader().use { it.readText() }
-                                                if (codigo in 200..299) {
-                                                    val json = JSONObject(resposta)
-                                                    val info = json.optJSONObject("user_info")
-                                                    sucesso = info?.optString("auth") == "1" &&
-                                                        info.optString("status").equals("Active", ignoreCase = true)
-                                                    resultado = if (sucesso) "" else "Usuário ou senha inválidos/inativos."
-                                                } else {
-                                                    resultado = "Não foi possível conectar ao servidor (HTTP $codigo)."
-                                                }
-                                            } finally {
-                                                conexao.disconnect()
-                                            }
-                                        } catch (e: Exception) {
-                                            resultado = "Falha ao conectar. Verifique sua internet e tente novamente."
-                                        }
-                                        contexto.mainExecutor.execute {
-                                            carregando = false
-                                            autenticado = sucesso
-                                            mensagem = resultado
-                                        }
+                                val u = usuario.trim()
+                                val s = senha
+                                thread {
+                                    var resultado = ""
+                                    var sucesso = false
+                                    try {
+                                        val json = chamadaXtream(u, s, "get_account_info")
+                                        val info = json.optJSONObject("user_info")
+                                        sucesso = info?.optString("auth") == "1" &&
+                                            info.optString("status").equals("Active", ignoreCase = true)
+                                        if (!sucesso) resultado = "Usuário ou senha inválidos/inativos."
+                                    } catch (_: Exception) {
+                                        resultado = "Falha ao conectar. Verifique sua internet e tente novamente."
+                                    }
+                                    contexto.mainExecutor.execute {
+                                        carregando = false
+                                        autenticado = sucesso
+                                        mensagem = resultado
                                     }
                                 }
+                            }
+                        },
+                        enabled = !carregando,
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Dourado, contentColor = Color.Black)
+                    ) {
+                        if (carregando) CircularProgressIndicator(Modifier.size(22.dp), color = Color.Black, strokeWidth = 2.dp)
+                        else Text("ENTRAR", fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TelaCatalogo(usuario: String, senha: String) {
+    var aba by remember { mutableStateOf("TV AO VIVO") }
+    var categorias by remember { mutableStateOf(emptyList<Categoria>()) }
+    var conteudos by remember { mutableStateOf(emptyList<Conteudo>()) }
+    var categoriaSelecionada by remember { mutableStateOf("all") }
+    var carregando by remember { mutableStateOf(true) }
+    var erro by remember { mutableStateOf("") }
+    var itemSelecionado by remember { mutableStateOf<Conteudo?>(null) }
+    val contexto = LocalContext.current
+
+    LaunchedEffect(aba, categoriaSelecionada) {
+        if (aba == "INÍCIO") {
+            categorias = emptyList()
+            conteudos = emptyList()
+            carregando = false
+            erro = ""
+        } else {
+            carregando = true
+            erro = ""
+            thread {
+                var cats = emptyList<Categoria>()
+                var items = emptyList<Conteudo>()
+                var falha = ""
+                try {
+                    val categoriaAction = when (aba) {
+                        "TV AO VIVO" -> "get_live_categories"
+                        "FILMES" -> "get_vod_categories"
+                        else -> "get_series_categories"
+                    }
+                    val conteudoAction = when (aba) {
+                        "TV AO VIVO" -> "get_live_streams"
+                        "FILMES" -> "get_vod_streams"
+                        else -> "get_series"
+                    }
+                    cats = lerCategorias(chamadaXtream(usuario, senha, categoriaAction))
+                    val params = if (categoriaSelecionada == "all") emptyMap()
+                        else mapOf("category_id" to categoriaSelecionada)
+                    items = lerConteudos(chamadaXtream(usuario, senha, conteudoAction, params), aba)
+                } catch (e: Exception) {
+                    falha = "Não foi possível carregar o catálogo. Tente novamente."
+                }
+                contexto.mainExecutor.execute {
+                    categorias = cats
+                    conteudos = items
+                    erro = falha
+                    carregando = false
+                }
+            }
+        }
+    }
+
+    MaterialTheme {
+        Column(Modifier.fillMaxSize().background(Fundo)) {
+            Row(
+                Modifier.fillMaxWidth().background(Color(0xFF10131C)).padding(horizontal = 22.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("DUNA", color = Dourado, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                Spacer(Modifier.weight(1f))
+                Text("TV", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                    .background(Color(0xFF10131C)).padding(horizontal = 14.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("INÍCIO", "TV AO VIVO", "FILMES", "SÉRIES").forEach { nome ->
+                    val selecionada = aba == nome
+                    TextButton(onClick = {
+                        aba = nome
+                        categoriaSelecionada = "all"
+                    }) {
+                        Text(nome, color = if (selecionada) Dourado else Color.LightGray,
+                            fontWeight = if (selecionada) FontWeight.Bold else FontWeight.Medium)
+                    }
+                }
+            }
+            if (aba == "INÍCIO") {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text("Bem-vindo à Duna TV", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Escolha o que deseja assistir.", color = Color.LightGray, fontSize = 16.sp)
+                    Spacer(Modifier.height(26.dp))
+                    listOf("TV AO VIVO", "FILMES", "SÉRIES").forEach { nome ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).clickable {
+                                aba = nome
+                                categoriaSelecionada = "all"
                             },
-                            enabled = !carregando,
-                            modifier = Modifier.fillMaxWidth().height(54.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Dourado,
-                                contentColor = Color.Black,
-                                disabledContainerColor = Dourado.copy(alpha = 0.55f)
-                            )
+                            colors = CardDefaults.cardColors(containerColor = Painel),
+                            shape = RoundedCornerShape(14.dp)
                         ) {
-                            if (carregando) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(22.dp),
-                                    color = Color.Black,
-                                    strokeWidth = 2.dp
+                            Row(Modifier.fillMaxWidth().padding(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(nome, color = Dourado, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                Spacer(Modifier.weight(1f))
+                                Text("›", color = Color.White, fontSize = 28.sp)
+                            }
+                        }
+                    }
+                }
+            } else {
+                if (categorias.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = categoriaSelecionada == "all",
+                            onClick = { categoriaSelecionada = "all" },
+                            label = { Text("Todos") }
+                        )
+                        categorias.forEach { categoria ->
+                            FilterChip(
+                                selected = categoriaSelecionada == categoria.id,
+                                onClick = { categoriaSelecionada = categoria.id },
+                                label = { Text(categoria.nome, maxLines = 1) }
+                            )
+                        }
+                    }
+                }
+                when {
+                    carregando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(color = Dourado)
+                            Spacer(Modifier.height(12.dp))
+                            Text("Carregando catálogo...", color = Color.LightGray)
+                        }
+                    }
+                    erro.isNotBlank() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(erro, color = Color.White)
+                            TextButton(onClick = { categoriaSelecionada = "all" }) { Text("Tentar novamente", color = Dourado) }
+                        }
+                    }
+                    conteudos.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Nenhum conteúdo encontrado nesta categoria.", color = Color.LightGray)
+                    }
+                    else -> LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 135.dp),
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                        contentPadding = PaddingValues(bottom = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        items(conteudos, key = { "${aba}-${it.id}" }) { item ->
+                            Column(
+                                Modifier.fillMaxWidth().clickable { itemSelecionado = item },
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                AsyncImage(
+                                    model = item.imagem.ifBlank { null },
+                                    contentDescription = item.nome,
+                                    modifier = Modifier.fillMaxWidth().height(190.dp)
+                                        .background(Painel, RoundedCornerShape(10.dp)),
+                                    contentScale = ContentScale.Crop
                                 )
-                            } else {
-                                Text("ENTRAR", fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                                Spacer(Modifier.height(7.dp))
+                                Text(item.nome, color = Color.White, fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium, maxLines = 2)
                             }
                         }
                     }
@@ -219,6 +313,76 @@ fun TelaLogin() {
             }
         }
     }
+
+    itemSelecionado?.let { item ->
+        AlertDialog(
+            onDismissRequest = { itemSelecionado = null },
+            containerColor = Painel,
+            title = { Text(item.nome, color = Color.White) },
+            text = { Text("O catálogo foi carregado. A reprodução será ativada na próxima etapa.", color = Color.LightGray) },
+            confirmButton = {
+                TextButton(onClick = { itemSelecionado = null }) { Text("OK", color = Dourado) }
+            }
+        )
+    }
+}
+
+private fun chamadaXtream(
+    usuario: String,
+    senha: String,
+    acao: String,
+    parametros: Map<String, String> = emptyMap()
+): JSONObject {
+    val query = buildList {
+        add("username=" + URLEncoder.encode(usuario, "UTF-8"))
+        add("password=" + URLEncoder.encode(senha, "UTF-8"))
+        if (acao != "get_account_info") add("action=" + URLEncoder.encode(acao, "UTF-8"))
+        parametros.forEach { (k, v) ->
+            add(URLEncoder.encode(k, "UTF-8") + "=" + URLEncoder.encode(v, "UTF-8"))
+        }
+    }.joinToString("&")
+    val conexao = (URL("$SERVIDOR/player_api.php?$query").openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 20000
+        readTimeout = 30000
+        setRequestProperty("Accept", "application/json")
+    }
+    try {
+        val codigo = conexao.responseCode
+        if (codigo !in 200..299) throw IllegalStateException("HTTP $codigo")
+        val texto = conexao.inputStream.bufferedReader().use { it.readText() }
+        return JSONObject(texto)
+    } finally {
+        conexao.disconnect()
+    }
+}
+
+private fun lerCategorias(json: JSONObject): List<Categoria> = emptyList()
+
+private fun lerCategorias(json: JSONArray): List<Categoria> {
+    val lista = mutableListOf<Categoria>()
+    for (i in 0 until json.length()) {
+        val obj = json.optJSONObject(i) ?: continue
+        val id = obj.optString("category_id")
+        val nome = obj.optString("category_name")
+        if (id.isNotBlank() && nome.isNotBlank()) lista.add(Categoria(id, nome))
+    }
+    return lista
+}
+
+private fun lerConteudos(json: JSONObject, aba: String): List<Conteudo> = emptyList()
+
+private fun lerConteudos(json: JSONArray, aba: String): List<Conteudo> {
+    val lista = mutableListOf<Conteudo>()
+    for (i in 0 until json.length()) {
+        val obj = json.optJSONObject(i) ?: continue
+        val id = if (aba == "SÉRIES") obj.optString("series_id") else obj.optString("stream_id")
+        val nome = obj.optString("name", "Sem título")
+        val imagem = if (aba == "SÉRIES") obj.optString("cover") else obj.optString("stream_icon")
+        val ext = obj.optString("container_extension")
+        if (id.isNotBlank()) lista.add(Conteudo(id, nome, imagem, ext))
+    }
+    return lista
 }
 
 @Composable
