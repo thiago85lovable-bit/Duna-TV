@@ -304,8 +304,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
 
     var destaque by remember { mutableStateOf<Conteudo?>(null) }
     LaunchedEffect(conteudos, aba) {
-        destaque = conteudos.firstOrNull()
-        if (aba != "TV AO VIVO") canalAtual = null
+        if (aba != "TV AO VIVO") destaque = conteudos.firstOrNull()
     }
 
     MaterialTheme {
@@ -339,11 +338,11 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         carregando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Dourado, modifier = Modifier.size(22.dp)) }
                         erro.isNotBlank() -> Text(erro, color = Color.White, fontSize = 11.sp)
                         else -> androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            item { CategoriaLinha("Todos", categoriaSelecionada == "all") { categoriaSelecionada = "all"; canalAtual = null; epg = emptyList() } }
+                            item { CategoriaLinha("Todos", categoriaSelecionada == "all") { categoriaSelecionada = "all" } }
                             items(categorias.size) { i ->
                                 val cat = categorias[i]
                                 CategoriaLinha(cat.nome, categoriaSelecionada == cat.id) {
-                                    categoriaSelecionada = cat.id; canalAtual = null; epg = emptyList()
+                                    categoriaSelecionada = cat.id
                                 }
                             }
                         }
