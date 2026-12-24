@@ -143,7 +143,7 @@ export default function App() {
   }, [logged, tab, category, username, password])
 
   const categoryName = useMemo(() => categories.find(c => String(c.category_id) === category)?.category_name || 'Todos', [categories, category])
-  const categoryWidth = Math.min(245, Math.max(142, (Math.max(8, ...categories.map(c => (c.category_name || '').length)) * 7.2) + 34))
+  const categoryWidth = Math.min(210, Math.max(112, (Math.max(8, ...categories.map(c => (c.category_name || '').length)) * 6.5) + 34))
 
   async function openItem(item) {
     if (tab === 'series') {
