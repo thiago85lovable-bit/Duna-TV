@@ -39,8 +39,9 @@ function VideoPlayer({ source, title, onClose }) {
       )
       tsPlayer.attachMediaElement(video)
       tsPlayer.on(mpegts.Events.ERROR, (type, detail, info) => {
-        console.error('DUNA TV MPEG-TS:', type, detail, info)
-        setError('Falha na transmissão: ' + (detail || type || 'erro desconhecido'))
+        console.error('DUNA TV MPEG-TS:', { type, detail, info })
+        const reason = info?.msg || info?.message || info?.code || detail || type || 'erro desconhecido'
+        setError('Falha na transmissão: ' + String(reason))
       })
       tsPlayer.load()
       tsPlayer.play().catch(() => {})
