@@ -22,7 +22,7 @@ async function api(user, pass, action, extra = {}) {
 const imageOf = item => item.stream_icon || item.cover || item.movie_image || ''
 const idOf = item => String(item.stream_id ?? item.series_id ?? item.id ?? '')
 const titleOf = item => item.name || item.title || 'Sem título'
-const decodeURIComponentSafe = value => { try { return atob(value) } catch { return value } }
+const decodeURIComponentSafe = value => { try { return new TextDecoder().decode(Uint8Array.from(atob(value), c => c.charCodeAt(0))) } catch { return value } }
 
 function VideoPlayer({ source, title, onClose, inline = false }) {
   const videoRef = useRef(null)
