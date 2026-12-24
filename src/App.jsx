@@ -34,7 +34,7 @@ function VideoPlayer({ source, title, onClose }) {
       hls = new Hls({ enableWorker: true, lowLatencyMode: true, backBufferLength: 30 })
       hls.loadSource(source)
       hls.attachMedia(video)
-      hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) setError('Não foi possível reproduzir este conteúdo neste navegador.') })
+      hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) { const status = data.response?.code ? ' | HTTP ' + data.response.code : ''; const detail = data.details || data.type || 'erro desconhecido'; console.error('DUNA TV HLS:', data); setError('Falha na transmissão: ' + detail + status) } })
     } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
       video.src = source
     } else {
