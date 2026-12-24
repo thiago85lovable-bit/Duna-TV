@@ -202,6 +202,9 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     var epg by remember { mutableStateOf(emptyList<ProgramaEpg>()) }
     var carregandoEpg by remember { mutableStateOf(false) }
     val contexto = LocalContext.current
+    val larguraCategorias = ((categorias.maxOfOrNull { it.nome.length } ?: 12) * 6.5f + 34f)
+        .coerceIn(112f, 210f).dp
+    val nomeCategoriaAtual = categorias.firstOrNull { it.id == categoriaSelecionada }?.nome ?: "Todos"
 
     LaunchedEffect(aba, categoriaSelecionada) {
         if (aba == "INÍCIO") {
@@ -307,7 +310,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     Text("Escolha uma seção no menu.", color = Color.LightGray, fontSize = 14.sp)
                 }
             } else if (aba == "TV AO VIVO") {
-                Column(Modifier.weight(0.24f).fillMaxHeight().background(Color(0xFF241C1D)).padding(9.dp)) {
+                Column(Modifier.width(larguraCategorias).fillMaxHeight().background(Color(0xFF241C1D)).padding(9.dp)) {
                     Text("CATEGORIAS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(start = 5.dp, top = 5.dp, bottom = 9.dp))
                     when {
@@ -324,8 +327,8 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         }
                     }
                 }
-                Column(Modifier.weight(0.28f).fillMaxHeight().background(Color(0xFF2A2021)).padding(8.dp)) {
-                    Text("CANAIS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                Column(Modifier.weight(0.30f).fillMaxHeight().background(Color(0xFF2A2021)).padding(8.dp)) {
+                    Text(nomeCategoriaAtual.uppercase(), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(start = 5.dp, top = 5.dp, bottom = 9.dp))
                     when {
                         carregando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Dourado, modifier = Modifier.size(22.dp)) }
@@ -366,9 +369,9 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         }
                     }
                 }
-                Column(Modifier.weight(0.48f).fillMaxHeight().background(Color(0xFF21191A)).padding(6.dp)) {
+                Column(Modifier.weight(0.70f).fillMaxHeight().background(Color(0xFF21191A)).padding(horizontal = 6.dp, vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (canalAtual != null) {
-                        MiniPlayerCanal(canalAtual!!.nome, "$SERVIDOR/live/${enc(usuario)}/${enc(senha)}/${canalAtual!!.id}.ts", onTelaCheiaChange = { telaCheiaAtiva = it })
+                        MiniPlayerCanal(canalAtual!!.nome, "$SERVIDOR/live/${enc(usuario)}/${enc(senha)}/${canalAtual!!.id}.ts", modifier = Modifier.fillMaxWidth(0.86f), onTelaCheiaChange = { telaCheiaAtiva = it })
                     } else {
                         Box(Modifier.fillMaxWidth().weight(0.52f).background(Color.Black, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
                             Text("Escolha um canal", color = Color.LightGray, fontSize = 11.sp)
@@ -394,7 +397,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     }
                 }
             } else {
-                Column(Modifier.weight(0.34f).fillMaxHeight().background(Color(0xFF241C1D)).padding(9.dp)) {
+                Column(Modifier.width(larguraCategorias).fillMaxHeight().background(Color(0xFF241C1D)).padding(9.dp)) {
                     Text("CATEGORIAS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     androidx.compose.foundation.lazy.LazyColumn {
                         item { CategoriaLinha("Todos", categoriaSelecionada == "all") { categoriaSelecionada = "all"; destaque = null } }
@@ -404,8 +407,8 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         }
                     }
                 }
-                Column(Modifier.weight(0.34f).fillMaxHeight().background(Color(0xFF2A2021)).padding(8.dp)) {
-                    Text(aba, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Column(Modifier.weight(0.52f).fillMaxHeight().background(Color(0xFF2A2021)).padding(8.dp)) {
+                    Text(nomeCategoriaAtual.uppercase(), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     when {
                         carregando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Dourado) }
                         erro.isNotBlank() -> Text(erro, color = Color.White, fontSize = 11.sp)
@@ -425,7 +428,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         }
                     }
                 }
-                Column(Modifier.weight(0.32f).fillMaxHeight().background(Color(0xFF21191A)).padding(12.dp)) {
+                Column(Modifier.weight(0.48f).fillMaxHeight().background(Color(0xFF21191A)).padding(12.dp)) {
                     val item = destaque
                     if (item != null) {
                         SubcomposeAsyncImage(
@@ -491,7 +494,7 @@ private fun CategoriaLinha(nome: String, selecionada: Boolean, onClick: () -> Un
 }
 
 @Composable
-private fun MiniPlayerCanal(titulo: String, url: String, onTelaCheiaChange: (Boolean) -> Unit) {
+private fun MiniPlayerCanal(titulo: String, url: String, modifier: Modifier = Modifier.fillMaxWidth(), onTelaCheiaChange: (Boolean) -> Unit) {
     val contexto = LocalContext.current
     var telaCheia by remember { mutableStateOf(false) }
     val player = remember(url) { criarPlayer(contexto, url) }
@@ -502,7 +505,7 @@ private fun MiniPlayerCanal(titulo: String, url: String, onTelaCheiaChange: (Boo
         PlayerDuna(
             titulo = titulo,
             player = player,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = modifier,
             telaCheia = false,
             onTelaCheia = { telaCheia = true; onTelaCheiaChange(true) }
         )
