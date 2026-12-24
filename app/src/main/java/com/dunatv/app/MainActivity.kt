@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -170,6 +171,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     var carregandoEpisodios by remember { mutableStateOf(false) }
     var erroEpisodios by remember { mutableStateOf("") }
     var reproducao by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var telaCheiaAtiva by remember { mutableStateOf(false) }
     var canalAtual by remember { mutableStateOf<Conteudo?>(null) }
     var epg by remember { mutableStateOf(emptyList<ProgramaEpg>()) }
     var carregandoEpg by remember { mutableStateOf(false) }
@@ -256,7 +258,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     }
 
     MaterialTheme {
-        Row(Modifier.fillMaxSize().background(Color(0xFF21191A))) {
+        Row(Modifier.fillMaxSize().background(Color(0xFF21191A)).alpha(if (telaCheiaAtiva) 0f else 1f)) {
             Column(Modifier.width(58.dp).fillMaxHeight().background(Color(0xFF171314)).padding(vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("D", color = Dourado, fontSize = 24.sp, fontWeight = FontWeight.Black)
@@ -340,7 +342,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                 }
                 Column(Modifier.weight(0.48f).fillMaxHeight().background(Color(0xFF21191A)).padding(6.dp)) {
                     if (canalAtual != null) {
-                        MiniPlayerCanal(canalAtual!!.nome, "$SERVIDOR/live/${enc(usuario)}/${enc(senha)}/${canalAtual!!.id}.ts")
+                        MiniPlayerCanal(canalAtual!!.nome, "$SERVIDOR/live/${enc(usuario)}/${enc(senha)}/${canalAtual!!.id}.ts", onTelaCheiaChange = { telaCheiaAtiva = it })
                     } else {
                         Box(Modifier.fillMaxWidth().weight(0.52f).background(Color.Black, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
                             Text("Escolha um canal", color = Color.LightGray, fontSize = 11.sp)
@@ -463,7 +465,7 @@ private fun CategoriaLinha(nome: String, selecionada: Boolean, onClick: () -> Un
 }
 
 @Composable
-private fun MiniPlayerCanal(titulo: String, url: String) {
+private fun MiniPlayerCanal(titulo: String, url: String, onTelaCheiaChange: (Boolean) -> Unit) {
     val contexto = LocalContext.current
     var telaCheia by remember { mutableStateOf(false) }
     val player = remember(url) { criarPlayer(contexto, url) }
@@ -473,11 +475,11 @@ private fun MiniPlayerCanal(titulo: String, url: String) {
         player = player,
         modifier = Modifier.fillMaxWidth(),
         telaCheia = false,
-        onTelaCheia = { telaCheia = true }
+        onTelaCheia = { telaCheia = true; onTelaCheiaChange(true) }
     )
     if (telaCheia) {
         Dialog(
-            onDismissRequest = { telaCheia = false },
+            onDismissRequest = { telaCheia = false; onTelaCheiaChange(false) },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
         ) {
             PlayerDuna(
@@ -486,7 +488,7 @@ private fun MiniPlayerCanal(titulo: String, url: String) {
                 modifier = Modifier.fillMaxSize(),
                 telaCheia = true,
                 onTelaCheia = { telaCheia = false },
-                onFechar = { telaCheia = false }
+                onFechar = { telaCheia = false; onTelaCheiaChange(false) }
             )
         }
     }
@@ -509,7 +511,7 @@ private fun PlayerDuna(
     onFechar: (() -> Unit)? = null
 ) {
     var tocando by remember { mutableStateOf(player.isPlaying) }
-    var modoImagem by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+    var modoImagem by remember { mutableIntStateOf(if (telaCheia) AspectRatioFrameLayout.RESIZE_MODE_FILL else AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var velocidadeRede by remember { mutableLongStateOf(0L) }
     var resolucao by remember { mutableStateOf("Aguardando sinal") }
     var taxaBits by remember { mutableLongStateOf(0L) }
