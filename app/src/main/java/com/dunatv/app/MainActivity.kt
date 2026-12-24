@@ -36,6 +36,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -599,6 +601,8 @@ private fun PlayerDuna(
             val oldFlags = window?.decorView?.systemUiVisibility ?: 0
             val oldWidth = window?.attributes?.width ?: WindowManager.LayoutParams.MATCH_PARENT
             val oldHeight = window?.attributes?.height ?: WindowManager.LayoutParams.MATCH_PARENT
+            val oldCutoutMode = window?.attributes?.layoutInDisplayCutoutMode
+                ?: WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
             window?.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
             window?.setBackgroundDrawableResource(android.R.color.black)
             window?.setDimAmount(0f)
@@ -606,15 +610,31 @@ private fun PlayerDuna(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT
             )
+            window?.attributes = window?.attributes?.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
             window?.decorView?.setPadding(0, 0, 0, 0)
-            window?.decorView?.systemUiVisibility = (
-                View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-            )
+            window?.let { fullscreenWindow ->
+                WindowCompat.setDecorFitsSystemWindows(fullscreenWindow, false)
+                val controller = WindowCompat.getInsetsController(fullscreenWindow, fullscreenWindow.decorView)
+                controller.systemBarsBehavior =
+                    androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+                fullscreenWindow.decorView.systemUiVisibility = (
+                    View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                )
+            }
             onDispose {
                 window?.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
                 window?.setLayout(oldWidth, oldHeight)
+                window?.attributes = window?.attributes?.apply { layoutInDisplayCutoutMode = oldCutoutMode }
+                window?.let { fullscreenWindow ->
+                    WindowCompat.setDecorFitsSystemWindows(fullscreenWindow, true)
+                    WindowCompat.getInsetsController(fullscreenWindow, fullscreenWindow.decorView)
+                        .show(WindowInsetsCompat.Type.systemBars())
+                }
                 window?.decorView?.systemUiVisibility = oldFlags
             }
         }
