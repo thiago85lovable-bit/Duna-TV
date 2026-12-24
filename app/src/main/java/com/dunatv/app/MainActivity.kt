@@ -472,13 +472,17 @@ private fun MiniPlayerCanal(titulo: String, url: String, onTelaCheiaChange: (Boo
     var telaCheia by remember { mutableStateOf(false) }
     val player = remember(url) { criarPlayer(contexto, url) }
     DisposableEffect(player) { onDispose { player.release() } }
-    PlayerDuna(
-        titulo = titulo,
-        player = player,
-        modifier = Modifier.fillMaxWidth(),
-        telaCheia = false,
-        onTelaCheia = { telaCheia = true; onTelaCheiaChange(true) }
-    )
+    // Mantém apenas uma PlayerView ligada ao ExoPlayer por vez.
+    // Isso evita disputa de superfície ao alternar entre mini player e tela cheia.
+    if (!telaCheia) {
+        PlayerDuna(
+            titulo = titulo,
+            player = player,
+            modifier = Modifier.fillMaxWidth(),
+            telaCheia = false,
+            onTelaCheia = { telaCheia = true; onTelaCheiaChange(true) }
+        )
+    }
     if (telaCheia) {
         Dialog(
             onDismissRequest = { player.play(); telaCheia = false; onTelaCheiaChange(false) },
