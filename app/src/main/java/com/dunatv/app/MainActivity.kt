@@ -462,44 +462,240 @@ private fun CategoriaLinha(nome: String, selecionada: Boolean, onClick: () -> Un
 
 @Composable
 private fun MiniPlayerCanal(titulo: String, url: String) {
-    val contexto = LocalContext.current
     var telaCheia by remember { mutableStateOf(false) }
-    val player = remember(url) {
-        ExoPlayer.Builder(contexto).build().apply {
-            setMediaItem(MediaItem.fromUri(url))
-            playWhenReady = true
-            prepare()
+    val player = remember(url) { criarPlayer(LocalContext.current, url) }
+    DisposableEffect(player) { onDispose { player.release() } }
+    PlayerDuna(
+        titulo = titulo,
+        player = player,
+        modifier = Modifier.fillMaxWidth(),
+        telaCheia = false,
+        onTelaCheia = { telaCheia = true }
+    )
+    if (telaCheia) {
+        Dialog(
+            onDismissRequest = { telaCheia = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            PlayerDuna(
+                titulo = titulo,
+                player = player,
+                modifier = Modifier.fillMaxSize(),
+                telaCheia = true,
+                onTelaCheia = { telaCheia = false },
+                onFechar = { telaCheia = false }
+            )
         }
     }
-    DisposableEffect(player) { onDispose { player.release() } }
-    AndroidView(
-        factory = { viewContext -> PlayerView(viewContext).apply {
-            this.player = player
-            useController = true
-            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-            setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
-            setOnClickListener { telaCheia = true }
-        } },
-        update = { it.player = player },
-        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black, RoundedCornerShape(5.dp))
+}
+
+private fun criarPlayer(contexto: android.content.Context, url: String): ExoPlayer =
+    ExoPlayer.Builder(contexto).build().apply {
+        setMediaItem(MediaItem.fromUri(url))
+        playWhenReady = true
+        prepare()
+    }
+
+@Composable
+private fun PlayerDuna(
+    titulo: String,
+    player: ExoPlayer,
+    modifier: Modifier = Modifier,
+    telaCheia: Boolean,
+    onTelaCheia: () -> Unit,
+    onFechar: (() -> Unit)? = null
+) {
+    var tocando by remember { mutableStateOf(player.isPlaying) }
+    var modoImagem by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+    var velocidadeRede by remember { mutableLongStateOf(0L) }
+    var resolucao by remember { mutableStateOf("Aguardando sinal") }
+    var taxaBits by remember { mutableLongStateOf(0L) }
+    var dadosRecebidos by remember { mutableLongStateOf(0L) }
+    var estado by remember { mutableStateOf("Conectando") }
+    var mostrarInfo by remember { mutableStateOf(true) }
+    var falha by remember { mutableStateOf("") }
+    var posicao by remember { mutableLongStateOf(0L) }
+    var duracao by remember { mutableLongStateOf(0L) }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) { tocando = isPlaying }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                estado = when (playbackState) {
+                    Player.STATE_BUFFERING -> "Carregando transmissão"
+                    Player.STATE_READY -> if (player.isPlaying) "Ao vivo • Reproduzindo" else "Pausado"
+                    Player.STATE_ENDED -> "Transmissão encerrada"
+                    else -> "Conectando"
+                }
+            }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                falha = error.errorCodeName
+                estado = "Falha na reprodução"
+            }
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                resolucao = if (videoSize.width > 0 && videoSize.height > 0)
+                    "${videoSize.width} × ${videoSize.height}" else "Resolução indisponível"
+            }
+        }
+        val analytics = object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onBandwidthEstimate(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                totalLoadTimeMs: Int,
+                totalBytesLoaded: Long,
+                bitrateEstimate: Long
+            ) {
+                velocidadeRede = bitrateEstimate
+                dadosRecebidos += totalBytesLoaded
+            }
+            override fun onLoadCompleted(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
+                mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData
+            ) {
+                dadosRecebidos += loadEventInfo.bytesLoaded
+                mediaLoadData.trackFormat?.bitrate?.takeIf { it > 0 }?.let { taxaBits = it.toLong() }
+            }
+        }
+        player.addListener(listener)
+        player.addAnalyticsListener(analytics)
+        onDispose {
+            player.removeListener(listener)
+            player.removeAnalyticsListener(analytics)
+        }
+    }
+
+    LaunchedEffect(player) {
+        while (true) {
+            posicao = player.currentPosition.coerceAtLeast(0L)
+            duracao = player.duration.takeIf { it > 0 } ?: 0L
+            tocando = player.isPlaying
+            kotlinx.coroutines.delay(500)
+        }
+    }
+
+    val formatos = listOf(
+        AspectRatioFrameLayout.RESIZE_MODE_FIT to "AJUSTAR",
+        AspectRatioFrameLayout.RESIZE_MODE_FILL to "ESTICAR",
+        AspectRatioFrameLayout.RESIZE_MODE_ZOOM to "ZOOM"
     )
-    Text(titulo, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 5.dp))
-    Text("Toque no vídeo para ampliar", color = Color.LightGray, fontSize = 9.sp)
-    if (telaCheia) {
-        Dialog(onDismissRequest = { telaCheia = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
-                AndroidView(factory = { viewContext -> PlayerView(viewContext).apply {
+
+    Column(modifier.background(Color(0xFF111014), RoundedCornerShape(10.dp)).padding(if (telaCheia) 12.dp else 7.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(7.dp).background(if (tocando) Color(0xFF55D68B) else Dourado, RoundedCornerShape(50)))
+            Spacer(Modifier.width(7.dp))
+            Text(titulo, color = Color.White, fontSize = if (telaCheia) 16.sp else 10.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+            if (telaCheia && onFechar != null) {
+                TextButton(onClick = onFechar) { Text("FECHAR", color = Dourado) }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Box(
+            Modifier.fillMaxWidth().then(if (telaCheia) Modifier.weight(1f) else Modifier.aspectRatio(16f / 9f))
+                .background(Color.Black, RoundedCornerShape(6.dp))
+        ) {
+            AndroidView(
+                factory = { ctx -> PlayerView(ctx).apply {
                     this.player = player
-                    useController = true
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                } }, update = { it.player = player }, modifier = Modifier.fillMaxSize())
-                TextButton(onClick = { telaCheia = false }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                    Text("FECHAR", color = Color.White)
+                    useController = false
+                    resizeMode = modoImagem
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
+                    setShutterBackgroundColor(android.graphics.Color.BLACK)
+                } },
+                update = { it.player = player; it.resizeMode = modoImagem },
+                modifier = Modifier.fillMaxSize()
+            )
+            if (falha.isNotBlank()) {
+                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Não foi possível reproduzir", color = Color.White, fontSize = 12.sp)
+                    Text(falha, color = Color.LightGray, fontSize = 9.sp)
+                    TextButton(onClick = { falha = ""; player.prepare(); player.play() }) {
+                        Text("TENTAR NOVAMENTE", color = Dourado)
+                    }
+                }
+            }
+            if (mostrarInfo) {
+                Row(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .background(Color(0xCC100E12)).padding(horizontal = 7.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(estado, color = Color.White, fontSize = if (telaCheia) 11.sp else 8.sp, maxLines = 1)
+                    Text(resolucao, color = Dourado, fontSize = if (telaCheia) 11.sp else 8.sp)
                 }
             }
         }
+        Spacer(Modifier.height(5.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            TextButton(onClick = {
+                if (player.isPlaying) player.pause() else { falha = ""; player.play() }
+                tocando = player.isPlaying
+            }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                Text(if (tocando) "Ⅱ PAUSAR" else "▶ PLAY", color = Dourado, fontSize = if (telaCheia) 13.sp else 9.sp)
+            }
+            TextButton(onClick = {
+                val idx = formatos.indexOfFirst { it.first == modoImagem }
+                modoImagem = formatos[(idx + 1) % formatos.size].first
+            }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                Text(formatos.first { it.first == modoImagem }.second, color = Color.White, fontSize = if (telaCheia) 12.sp else 8.sp)
+            }
+            TextButton(onClick = { mostrarInfo = !mostrarInfo }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                Text("INFO", color = Color.White, fontSize = if (telaCheia) 12.sp else 8.sp)
+            }
+            TextButton(onClick = onTelaCheia, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                Text(if (telaCheia) "VOLTAR" else "⛶ TELA CHEIA", color = Dourado, fontSize = if (telaCheia) 12.sp else 8.sp)
+            }
+        }
+        if (telaCheia) {
+            if (duracao > 0L) {
+                Slider(
+                    value = posicao.coerceAtMost(duracao).toFloat(),
+                    onValueChange = { player.seekTo(it.toLong()) },
+                    valueRange = 0f..duracao.toFloat(),
+                    colors = SliderDefaults.colors(thumbColor = Dourado, activeTrackColor = Dourado)
+                )
+            } else {
+                Text("TRANSMISSÃO AO VIVO", color = Dourado, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Rede: ${formatarVelocidade(velocidadeRede)}", color = Color.LightGray, fontSize = 10.sp)
+                Text("Vídeo: ${formatarVelocidade(taxaBits)}", color = Color.LightGray, fontSize = 10.sp)
+                Text("Recebido: ${formatarBytes(dadosRecebidos)}", color = Color.LightGray, fontSize = 10.sp)
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("VOLUME", color = Color.LightGray, fontSize = 10.sp)
+                var volume by remember(player) { mutableFloatStateOf(player.volume) }
+                Slider(
+                    value = volume,
+                    onValueChange = { volume = it; player.volume = it },
+                    modifier = Modifier.weight(1f),
+                    colors = SliderDefaults.colors(thumbColor = Dourado, activeTrackColor = Dourado)
+                )
+                Text("${(volume * 100).toInt()}%", color = Color.White, fontSize = 10.sp)
+            }
+        } else {
+            Text(
+                "Rede ${formatarVelocidade(velocidadeRede)}  •  ${resolucao}  •  ${formatarBytes(dadosRecebidos)} recebidos",
+                color = Color.LightGray, fontSize = 8.sp, maxLines = 1
+            )
+        }
     }
+}
+
+private fun formatarVelocidade(valor: Long): String =
+    if (valor <= 0L) "--" else if (valor >= 1_000_000L) "${"%.1f".format(valor / 1_000_000.0)} Mbps"
+    else "${valor / 1_000} Kbps"
+
+private fun formatarBytes(valor: Long): String = when {
+    valor >= 1_073_741_824L -> "${"%.2f".format(valor / 1_073_741_824.0)} GB"
+    valor >= 1_048_576L -> "${"%.1f".format(valor / 1_048_576.0)} MB"
+    valor >= 1_024L -> "${valor / 1_024} KB"
+    else -> "${valor} B"
 }
 
 private fun lerEpg(json: JSONObject): List<ProgramaEpg> {
@@ -519,63 +715,21 @@ private fun lerEpg(json: JSONObject): List<ProgramaEpg> {
 @Composable
 private fun TelaPlayer(titulo: String, url: String, onFechar: () -> Unit) {
     val contexto = LocalContext.current
-    var falha by remember(url) { mutableStateOf(false) }
-    val player = remember(url) {
-        ExoPlayer.Builder(contexto).build().apply {
-            setMediaItem(MediaItem.fromUri(url))
-            playWhenReady = true
-            prepare()
-            addListener(object : Player.Listener {
-                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    falha = true
-                }
-            })
-        }
-    }
-
+    val player = remember(url) { criarPlayer(contexto, url) }
     BackHandler { onFechar() }
-    DisposableEffect(player) {
-        onDispose { player.release() }
-    }
-
+    DisposableEffect(player) { onDispose { player.release() } }
     Dialog(
         onDismissRequest = onFechar,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        Column(Modifier.fillMaxSize().background(Color.Black)) {
-            Row(
-                Modifier.fillMaxWidth().background(Color(0xFF111111)).padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(titulo, color = Color.White, fontWeight = FontWeight.SemiBold,
-                    maxLines = 1, modifier = Modifier.weight(1f))
-                TextButton(onClick = onFechar) { Text("FECHAR", color = Dourado) }
-            }
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                AndroidView(
-                    factory = { viewContext ->
-                        PlayerView(viewContext).apply {
-                            this.player = player
-                            useController = true
-                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                            setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
-                        }
-                    },
-                    update = { it.player = player },
-                    modifier = Modifier.fillMaxSize()
-                )
-                if (falha) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Não foi possível reproduzir este conteúdo.", color = Color.White)
-                        TextButton(onClick = {
-                            falha = false
-                            player.prepare()
-                            player.play()
-                        }) { Text("Tentar novamente", color = Dourado) }
-                    }
-                }
-            }
-        }
+        PlayerDuna(
+            titulo = titulo,
+            player = player,
+            modifier = Modifier.fillMaxSize(),
+            telaCheia = true,
+            onTelaCheia = onFechar,
+            onFechar = onFechar
+        )
     }
 }
 
