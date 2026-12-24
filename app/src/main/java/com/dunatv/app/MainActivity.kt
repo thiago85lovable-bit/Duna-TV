@@ -201,6 +201,8 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     var canalAtual by remember { mutableStateOf<Conteudo?>(null) }
     var epg by remember { mutableStateOf(emptyList<ProgramaEpg>()) }
     var carregandoEpg by remember { mutableStateOf(false) }
+    val cacheCategorias = remember { java.util.concurrent.ConcurrentHashMap<String, List<Categoria>>() }
+    val cacheConteudos = remember { java.util.concurrent.ConcurrentHashMap<String, List<Conteudo>>() }
     val contexto = LocalContext.current
     val larguraCategorias = ((categorias.maxOfOrNull { it.nome.length } ?: 12) * 6.5f + 34f)
         .coerceIn(112f, 210f).dp
@@ -213,35 +215,55 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             carregando = false
             erro = ""
         } else {
-            carregando = true
-            erro = ""
-            thread {
-                var cats = emptyList<Categoria>()
-                var items = emptyList<Conteudo>()
-                var falha = ""
-                try {
-                    val categoriaAction = when (aba) {
-                        "TV AO VIVO" -> "get_live_categories"
-                        "FILMES" -> "get_vod_categories"
-                        else -> "get_series_categories"
+            val chaveConteudo = "$aba:$categoriaSelecionada"
+            val catsEmCache = cacheCategorias[aba]
+            val itemsEmCache = cacheConteudos[chaveConteudo]
+            if (catsEmCache != null) categorias = catsEmCache
+            if (itemsEmCache != null) {
+                conteudos = itemsEmCache
+                carregando = false
+                erro = ""
+            } else {
+                carregando = true
+                erro = ""
+            }
+            if (itemsEmCache == null || catsEmCache == null) {
+                thread {
+                    var cats = catsEmCache ?: emptyList()
+                    var items = itemsEmCache ?: emptyList()
+                    var falha = ""
+                    try {
+                        val categoriaAction = when (aba) {
+                            "TV AO VIVO" -> "get_live_categories"
+                            "FILMES" -> "get_vod_categories"
+                            else -> "get_series_categories"
+                        }
+                        val conteudoAction = when (aba) {
+                            "TV AO VIVO" -> "get_live_streams"
+                            "FILMES" -> "get_vod_streams"
+                            else -> "get_series"
+                        }
+                        if (catsEmCache == null) {
+                            cats = lerCategorias(JSONArray(chamadaXtream(usuario, senha, categoriaAction)))
+                            cacheCategorias[aba] = cats
+                        }
+                        if (itemsEmCache == null) {
+                            val params = if (categoriaSelecionada == "all") emptyMap()
+                                else mapOf("category_id" to categoriaSelecionada)
+                            items = lerConteudos(JSONArray(chamadaXtream(usuario, senha, conteudoAction, params)), aba)
+                            cacheConteudos[chaveConteudo] = items
+                        }
+                    } catch (_: Exception) {
+                        falha = "Não foi possível carregar o catálogo. Tente novamente."
                     }
-                    val conteudoAction = when (aba) {
-                        "TV AO VIVO" -> "get_live_streams"
-                        "FILMES" -> "get_vod_streams"
-                        else -> "get_series"
+                    contexto.mainExecutor.execute {
+                        if (aba == "TV AO VIVO" || aba == "FILMES" || aba == "SÉRIES") {
+                            categorias = cats
+                            conteudos = items
+                            erro = falha
+                            carregando = false
+                        }
                     }
-                    cats = lerCategorias(JSONArray(chamadaXtream(usuario, senha, categoriaAction)))
-                    val params = if (categoriaSelecionada == "all") emptyMap()
-                        else mapOf("category_id" to categoriaSelecionada)
-                    items = lerConteudos(JSONArray(chamadaXtream(usuario, senha, conteudoAction, params)), aba)
-                } catch (_: Exception) {
-                    falha = "Não foi possível carregar o catálogo. Tente novamente."
-                }
-                contexto.mainExecutor.execute {
-                    categorias = cats
-                    conteudos = items
-                    erro = falha
-                    carregando = false
                 }
             }
         }
@@ -371,7 +393,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                 }
                 Column(Modifier.weight(0.70f).fillMaxHeight().background(Color(0xFF21191A)).padding(horizontal = 6.dp, vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (canalAtual != null) {
-                        MiniPlayerCanal(canalAtual!!.nome, "$SERVIDOR/live/${enc(usuario)}/${enc(senha)}/${canalAtual!!.id}.ts", modifier = Modifier.fillMaxWidth(0.86f), onTelaCheiaChange = { telaCheiaAtiva = it })
+                        MiniPlayerCanal(canalAtual!!.nome, "$SERVIDOR/live/${enc(usuario)}/${enc(senha)}/${canalAtual!!.id}.ts", modifier = Modifier.fillMaxWidth(0.72f), onTelaCheiaChange = { telaCheiaAtiva = it })
                     } else {
                         Box(Modifier.fillMaxWidth().weight(0.52f).background(Color.Black, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
                             Text("Escolha um canal", color = Color.LightGray, fontSize = 11.sp)
@@ -429,6 +451,18 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     }
                 }
                 Column(Modifier.weight(0.48f).fillMaxHeight().background(Color(0xFF21191A)).padding(12.dp)) {
+                    reproducao?.let { (tituloReproducao, urlReproducao) ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(tituloReproducao, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 1, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { reproducao = null }, contentPadding = PaddingValues(2.dp)) {
+                                Text("FECHAR", color = Dourado, fontSize = 9.sp)
+                            }
+                        }
+                        MiniPlayerCanal(tituloReproducao, urlReproducao,
+                            modifier = Modifier.fillMaxWidth(), onTelaCheiaChange = { telaCheiaAtiva = it })
+                        Spacer(Modifier.height(8.dp))
+                    }
                     val item = destaque
                     if (item != null) {
                         SubcomposeAsyncImage(
@@ -478,9 +512,6 @@ private fun TelaCatalogo(usuario: String, senha: String) {
         )
     }
 
-    reproducao?.let { (titulo, url) ->
-        TelaPlayer(titulo, url, onFechar = { reproducao = null })
-    }
 }
 
 @Composable
@@ -724,13 +755,24 @@ private fun PlayerDuna(
                     horizontalArrangement = Arrangement.Center
                 ) {
                     TextButton(onClick = {
+                        if (duracao > 0L) player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L))
+                    }) { Text("↶ 10", color = Color.White, fontSize = 13.sp) }
+                    TextButton(onClick = {
                         if (player.isPlaying) player.pause() else { falha = ""; player.play() }
                     }) {
-                        Text(if (tocando) "Ⅱ  PAUSAR" else "▶  REPRODUZIR", color = Color.White, fontSize = 16.sp)
+                        Text(if (tocando) "Ⅱ" else "▶", color = Color.White, fontSize = 22.sp)
                     }
-                    Spacer(Modifier.width(18.dp))
+                    TextButton(onClick = {
+                        if (duracao > 0L) player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao))
+                    }) { Text("10 ↷", color = Color.White, fontSize = 13.sp) }
                     TextButton(onClick = { mostrarInfo = !mostrarInfo }) {
                         Text("INFO", color = Dourado)
+                    }
+                    TextButton(onClick = onFechar ?: onTelaCheia) {
+                        Text("LISTA", color = Dourado)
+                    }
+                    TextButton(onClick = onFechar ?: onTelaCheia) {
+                        Text("VOLTAR", color = Color.White)
                     }
                 }
                 if (mostrarInfo) {
@@ -776,35 +818,64 @@ private fun PlayerDuna(
             if (!telaCheia && controlesVisiveis) {
                 Row(
                     Modifier.align(Alignment.TopEnd).padding(5.dp)
-                        .background(Color(0xCC100E12), RoundedCornerShape(6.dp))
+                        .background(Color(0xAA100E12), RoundedCornerShape(6.dp))
                         .clickable {
                             val idx = formatos.indexOfFirst { it.first == modoImagem }
                             modoImagem = formatos[(idx + 1) % formatos.size].first
                             controlesVisiveis = true
-                        }.padding(horizontal = 8.dp, vertical = 5.dp),
+                        }.padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(formatos.first { it.first == modoImagem }.second, color = Color.White, fontSize = 8.sp)
                 }
                 Row(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .background(Color(0xDD100E12)).padding(horizontal = 4.dp, vertical = 1.dp),
+                    Modifier.align(Alignment.Center).background(Color(0x99000000), RoundedCornerShape(30.dp))
+                        .padding(horizontal = 3.dp, vertical = 1.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                    horizontalArrangement = Arrangement.Center
                 ) {
+                    TextButton(onClick = {
+                        if (duracao > 0L) player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L))
+                        controlesVisiveis = true
+                    }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
+                        Text("↶ 10", color = Color.White, fontSize = 10.sp)
+                    }
                     TextButton(onClick = {
                         if (player.isPlaying) player.pause() else { falha = ""; player.play() }
                         tocando = player.isPlaying
                         controlesVisiveis = true
-                    }, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
-                        Text(if (tocando) "Ⅱ PAUSAR" else "▶ PLAY", color = Dourado, fontSize = 8.sp)
+                    }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) {
+                        Text(if (tocando) "Ⅱ" else "▶", color = Dourado, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     }
-                    TextButton(onClick = { mostrarInfo = !mostrarInfo; controlesVisiveis = true },
-                        contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
-                        Text("INFO", color = Color.White, fontSize = 8.sp)
+                    TextButton(onClick = {
+                        if (duracao > 0L) player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao))
+                        controlesVisiveis = true
+                    }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
+                        Text("10 ↷", color = Color.White, fontSize = 10.sp)
                     }
-                    TextButton(onClick = onTelaCheia, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
-                        Text("⛶", color = Dourado, fontSize = 13.sp)
+                }
+                Column(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .background(Color(0xDD100E12)).padding(horizontal = 7.dp, vertical = 2.dp)
+                ) {
+                    if (duracao > 0L) {
+                        Slider(
+                            value = posicao.coerceAtMost(duracao).toFloat(),
+                            onValueChange = { player.seekTo(it.toLong()) },
+                            valueRange = 0f..duracao.toFloat(),
+                            modifier = Modifier.fillMaxWidth().height(20.dp),
+                            colors = SliderDefaults.colors(thumbColor = Dourado, activeTrackColor = Dourado, inactiveTrackColor = Color.Gray)
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()) {
+                        TextButton(onClick = { mostrarInfo = !mostrarInfo; controlesVisiveis = true },
+                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
+                            Text("INFO", color = Color.White, fontSize = 8.sp)
+                        }
+                        TextButton(onClick = onTelaCheia, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
+                            Text("⛶", color = Dourado, fontSize = 13.sp)
+                        }
                     }
                 }
             }
