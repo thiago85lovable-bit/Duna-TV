@@ -46,8 +46,8 @@ function VideoPlayer({ source, title, onClose }) {
 }
 
 export default function App() {
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
+  const [username, setUsername] = useState(() => localStorage.getItem('duna_tv_username') || '')
+  const [password, setPassword] = useState(() => localStorage.getItem('duna_tv_password') || '')
   const [logged, setLogged] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
@@ -60,6 +60,32 @@ export default function App() {
   const [episodes, setEpisodes] = useState([])
   const [player, setPlayer] = useState(null)
 
+  useEffect(() => {
+    const savedUser = localStorage.getItem('duna_tv_username')
+    const savedPass = localStorage.getItem('duna_tv_password')
+    if (!savedUser || !savedPass) return
+    let cancelled = false
+    setBusy(true)
+    api(savedUser, savedPass, '').then(data => {
+      const info = data.user_info
+      if (String(info?.auth) !== '1' || String(info?.status).toLowerCase() !== 'active') {
+        throw new Error('Login salvo inválido ou expirado.')
+      }
+      if (!cancelled) {
+        setUsername(savedUser)
+        setPassword(savedPass)
+        setLogged(true)
+      }
+    }).catch(() => {
+      localStorage.removeItem('duna_tv_username')
+      localStorage.removeItem('duna_tv_password')
+      if (!cancelled) setNotice('Entre novamente com seu usuário e senha.')
+    }).finally(() => {
+      if (!cancelled) setBusy(false)
+    })
+    return () => { cancelled = true }
+  }, [])
+
   async function login(event) {
     event.preventDefault()
     if (!username.trim() || !password) { setNotice('Informe usuário e senha.'); return }
@@ -68,6 +94,9 @@ export default function App() {
       const data = await api(username.trim(), password, '')
       const info = data.user_info
       if (String(info?.auth) !== '1' || String(info?.status).toLowerCase() !== 'active') throw new Error('Usuário ou senha inválidos/inativos.')
+      localStorage.setItem('duna_tv_username', username.trim())
+      localStorage.setItem('duna_tv_password', password)
+      setUsername(username.trim())
       setLogged(true)
     } catch (error) {
       setNotice(error.message || 'Não foi possível conectar. Verifique sua internet.')
@@ -123,7 +152,7 @@ export default function App() {
   if (!logged) return <main className="login-screen"><div className="login-card"><div className="brand-mark">D</div><div className="brand">DUNA <span>TV</span></div><p className="muted">Seu entretenimento em um só lugar.</p><form onSubmit={login}><label>Usuário<input autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} placeholder="Digite seu usuário" /></label><label>Senha<input autoComplete="current-password" type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Digite sua senha" /></label>{notice && <div className="notice">{notice}</div>}<button className="primary full" disabled={busy}>{busy ? 'CONECTANDO…' : 'ENTRAR'}</button></form><small>Servidor configurado automaticamente</small></div></main>
 
   return <div className="app-shell">
-    <aside className="sidebar"><div className="sidebar-logo">D</div>{TABS.map(t=><button key={t.id} className={'nav-item '+(tab===t.id?'active':'')} onClick={()=>{setTab(t.id);setCategory('all');setSelected(null);setNotice('')}}><span>{t.icon}</span><small>{t.label}</small></button>)}<button className="logout" onClick={()=>{setLogged(false);setPassword('');setItems([]);setPlayer(null)}}>Sair</button></aside>
+    <aside className="sidebar"><div className="sidebar-logo">D</div>{TABS.map(t=><button key={t.id} className={'nav-item '+(tab===t.id?'active':'')} onClick={()=>{setTab(t.id);setCategory('all');setSelected(null);setNotice('')}}><span>{t.icon}</span><small>{t.label}</small></button>)}<button className="logout" onClick={()=>{localStorage.removeItem('duna_tv_username');localStorage.removeItem('duna_tv_password');setLogged(false);setPassword('');setUsername('');setItems([]);setPlayer(null)}}>Sair</button></aside>
     <main className="main-area"><header className="topbar"><div><div className="eyebrow">DUNA TV</div><h1>{TABS.find(t=>t.id===tab)?.label}</h1></div><div className="user-pill">● Conectado</div></header>
       {tab==='home' ? <section className="welcome"><div className="hero-copy"><span className="eyebrow">BEM-VINDO</span><h2>Seu próximo entretenimento começa aqui.</h2><p>Escolha uma categoria no menu para assistir aos seus canais, filmes e séries.</p><button className="primary" onClick={()=>setTab('live')}>ASSISTIR TV AO VIVO</button></div><div className="hero-art"><div className="hero-orb">D</div><div className="hero-light"></div></div></section> : <section className="catalog-layout"><aside className="category-panel" style={{width:categoryWidth}}><h3>CATEGORIAS</h3><button className={'category '+(category==='all'?'chosen':'')} onClick={()=>setCategory('all')}>Todos</button>{categories.map(c=><button key={c.category_id} className={'category '+(category===String(c.category_id)?'chosen':'')} onClick={()=>setCategory(String(c.category_id))}>{c.category_name}</button>)}</aside><section className="content-panel"><div className="content-heading"><h2>{categoryName}</h2><span>{items.length} itens</span></div>{notice && <div className="notice inline-notice">{notice}</div>}{loading ? <div className="empty">Carregando catálogo…</div> : selected ? <div className="episode-view"><button className="back-link" onClick={()=>setSelected(null)}>← Voltar para séries</button><h2>{titleOf(selected)}</h2><div className="episode-list">{episodes.map(ep=><button key={idOf(ep)} className="episode-row" onClick={()=>playEpisode(ep)}><span>▶</span><div><strong>{titleOf(ep)}</strong><small>Episódio {ep.episode_num || ''}</small></div></button>)}</div></div> : <div className="media-grid">{items.map(item=><button className="media-card" key={idOf(item)} onClick={()=>openItem(item)}><div className="poster">{imageOf(item) ? <img src={imageOf(item)} loading="lazy" /> : <div className="poster-placeholder">DUNA</div>}<span className="play-badge">▶</span></div><strong>{titleOf(item)}</strong></button>)}</div>}</section></section>}
     </main>
