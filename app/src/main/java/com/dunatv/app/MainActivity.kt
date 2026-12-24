@@ -481,7 +481,7 @@ private fun MiniPlayerCanal(titulo: String, url: String, onTelaCheiaChange: (Boo
     )
     if (telaCheia) {
         Dialog(
-            onDismissRequest = { telaCheia = false; onTelaCheiaChange(false) },
+            onDismissRequest = { player.play(); telaCheia = false; onTelaCheiaChange(false) },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
         ) {
             PlayerDuna(
@@ -490,7 +490,7 @@ private fun MiniPlayerCanal(titulo: String, url: String, onTelaCheiaChange: (Boo
                 modifier = Modifier.fillMaxSize(),
                 telaCheia = true,
                 onTelaCheia = { telaCheia = false },
-                onFechar = { telaCheia = false; onTelaCheiaChange(false) }
+                onFechar = { player.play(); telaCheia = false; onTelaCheiaChange(false) }
             )
         }
     }
@@ -499,6 +499,7 @@ private fun MiniPlayerCanal(titulo: String, url: String, onTelaCheiaChange: (Boo
 private fun criarPlayer(contexto: android.content.Context, url: String): ExoPlayer =
     ExoPlayer.Builder(contexto).build().apply {
         setMediaItem(MediaItem.fromUri(url))
+        repeatMode = Player.REPEAT_MODE_OFF
         playWhenReady = true
         prepare()
     }
@@ -728,7 +729,7 @@ private fun PlayerDuna(
         Box(
             Modifier.fillMaxWidth().then(if (telaCheia) Modifier.weight(1f) else Modifier.aspectRatio(16f / 9f))
                 .background(Color.Black, RoundedCornerShape(6.dp))
-                .clickable { if (!telaCheia) controlesVisiveis = true }
+                .clickable { if (!telaCheia) onTelaCheia() }
         ) {
             AndroidView(
                 factory = { ctx -> PlayerView(ctx).apply {
