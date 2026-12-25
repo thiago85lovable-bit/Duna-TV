@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - apk-ajustes-player
   workflow_dispatch:
 
 permissions:
