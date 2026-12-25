@@ -234,6 +234,14 @@ private fun TelaCatalogo(usuario: String, senha: String) {
         .coerceIn(112f, 210f).dp
     val nomeCategoriaAtual = categorias.firstOrNull { it.id == categoriaSelecionada }?.nome ?: "Todos"
 
+    fun pararReproducao() {
+        playerCompartilhado.stop()
+        playerCompartilhado.clearMediaItems()
+        reproducao = null
+        telaCheiaAtiva = false
+        mostrarEpisodiosPlayer = false
+    }
+
     LaunchedEffect(aba, categoriaSelecionada) {
         val abaSolicitada = aba
         val categoriaSolicitada = categoriaSelecionada
@@ -374,6 +382,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)
                         .background(if (ativo) Color(0xFFF4AEC3) else Color.Transparent, RoundedCornerShape(5.dp))
                         .clickable {
+                            if (nome != aba) pararReproducao()
                             aba = nome
                             categoriaSelecionada = "all"
                             destaque = null
@@ -545,10 +554,10 @@ private fun TelaCatalogo(usuario: String, senha: String) {
         }
     }
 
-    BackHandler(telaCheiaAtiva) { telaCheiaAtiva = false }
+    BackHandler(telaCheiaAtiva) { pararReproducao() }
     if (telaCheiaAtiva && reproducao != null) {
         Dialog(
-            onDismissRequest = { telaCheiaAtiva = false },
+            onDismissRequest = { pararReproducao() },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
         ) {
             Box(Modifier.fillMaxSize()) {
@@ -557,8 +566,8 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     player = playerCompartilhado,
                     modifier = Modifier.fillMaxSize(),
                     telaCheia = true,
-                    onTelaCheia = { telaCheiaAtiva = false },
-                    onFechar = { telaCheiaAtiva = false }
+                    onTelaCheia = { pararReproducao() },
+                    onFechar = { pararReproducao() }
                 )
                 if (aba == "SÉRIES" && serieSelecionada != null && episodios.isNotEmpty()) {
                     Box(Modifier.align(Alignment.TopEnd).padding(14.dp)) {
