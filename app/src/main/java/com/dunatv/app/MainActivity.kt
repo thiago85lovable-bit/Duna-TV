@@ -1091,12 +1091,13 @@ private fun PlayerDuna(
     onFechar: (() -> Unit)? = null
 ) {
     var tocando by remember { mutableStateOf(player.isPlaying) }
-    var modoImagem by remember { mutableIntStateOf(if (telaCheia) AspectRatioFrameLayout.RESIZE_MODE_FILL else AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+    var modoImagem by remember { mutableIntStateOf(if (telaCheia) AspectRatioFrameLayout.RESIZE_MODE_FIT else AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var controlesVisiveis by remember { mutableStateOf(false) }
-    var tituloVisivel by remember { mutableStateOf(true) }
     var falha by remember { mutableStateOf("") }
     var posicao by remember { mutableLongStateOf(0L) }
     var duracao by remember { mutableLongStateOf(0L) }
+    var velocidade2x by remember { mutableStateOf(false) }
+    var legendasAtivas by remember { mutableStateOf(false) }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -1107,16 +1108,7 @@ private fun PlayerDuna(
             }
         }
         player.addListener(listener)
-        onDispose {
-            player.removeListener(listener)
-        }
-    }
-
-    LaunchedEffect(tituloVisivel, telaCheia) {
-        if (tituloVisivel) {
-            kotlinx.coroutines.delay(3000)
-            tituloVisivel = false
-        }
+        onDispose { player.removeListener(listener) }
     }
 
     LaunchedEffect(falha) {
@@ -1125,28 +1117,42 @@ private fun PlayerDuna(
             falha = ""
         }
     }
-
-    LaunchedEffect(controlesVisiveis, telaCheia) {
-        if (controlesVisiveis && !telaCheia) {
-            kotlinx.coroutines.delay(3000)
+    LaunchedEffect(controlesVisiveis) {
+        if (controlesVisiveis) {
+            kotlinx.coroutines.delay(4000)
             controlesVisiveis = false
         }
     }
-
     LaunchedEffect(player) {
         while (true) {
             posicao = player.currentPosition.coerceAtLeast(0L)
             duracao = player.duration.takeIf { it > 0 } ?: 0L
             tocando = player.isPlaying
-            kotlinx.coroutines.delay(500)
+            kotlinx.coroutines.delay(400)
         }
     }
 
     val formatos = listOf(
         AspectRatioFrameLayout.RESIZE_MODE_FIT to "AJUSTAR",
-        AspectRatioFrameLayout.RESIZE_MODE_FILL to "ESTICAR",
+        AspectRatioFrameLayout.RESIZE_MODE_FILL to "TELA CHEIA",
         AspectRatioFrameLayout.RESIZE_MODE_ZOOM to "ZOOM"
     )
+    fun alternarVelocidade() {
+        velocidade2x = !velocidade2x
+        player.setPlaybackSpeed(if (velocidade2x) 2f else 1f)
+        controlesVisiveis = true
+    }
+    fun alternarLegendas() {
+        legendasAtivas = !legendasAtivas
+        player.trackSelectionParameters = player.trackSelectionParameters
+            .buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !legendasAtivas).build()
+        controlesVisiveis = true
+    }
+    fun alternarFormato() {
+        val idx = formatos.indexOfFirst { it.first == modoImagem }
+        modoImagem = formatos[(idx + 1) % formatos.size].first
+        controlesVisiveis = true
+    }
 
     if (telaCheia) {
         val view = LocalView.current
@@ -1161,46 +1167,36 @@ private fun PlayerDuna(
             window?.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
             window?.setBackgroundDrawableResource(android.R.color.black)
             window?.setDimAmount(0f)
-            window?.setLayout(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT
-            )
+            window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
             window?.attributes = window?.attributes?.apply {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
             window?.decorView?.setPadding(0, 0, 0, 0)
-            window?.let { fullscreenWindow ->
-                WindowCompat.setDecorFitsSystemWindows(fullscreenWindow, false)
-                val controller = WindowCompat.getInsetsController(fullscreenWindow, fullscreenWindow.decorView)
-                controller.systemBarsBehavior =
-                    androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            window?.let {
+                WindowCompat.setDecorFitsSystemWindows(it, false)
+                val controller = WindowCompat.getInsetsController(it, it.decorView)
+                controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 controller.hide(WindowInsetsCompat.Type.systemBars())
-                fullscreenWindow.decorView.systemUiVisibility = (
+                it.decorView.systemUiVisibility = (
                     View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                )
+                        View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                        View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    )
             }
             onDispose {
                 window?.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
                 window?.setLayout(oldWidth, oldHeight)
                 window?.attributes = window?.attributes?.apply { layoutInDisplayCutoutMode = oldCutoutMode }
-                window?.let { fullscreenWindow ->
-                    WindowCompat.setDecorFitsSystemWindows(fullscreenWindow, true)
-                    WindowCompat.getInsetsController(fullscreenWindow, fullscreenWindow.decorView)
-                        .show(WindowInsetsCompat.Type.systemBars())
+                window?.let {
+                    WindowCompat.setDecorFitsSystemWindows(it, true)
+                    WindowCompat.getInsetsController(it, it.decorView).show(WindowInsetsCompat.Type.systemBars())
                 }
                 window?.decorView?.systemUiVisibility = oldFlags
             }
         }
-        LaunchedEffect(controlesVisiveis) {
-            if (controlesVisiveis) {
-                kotlinx.coroutines.delay(3000)
-                controlesVisiveis = false
-            }
-        }
+
         Box(Modifier.fillMaxSize().background(Color.Black).clickable {
-            if (tituloVisivel) tituloVisivel = false else controlesVisiveis = !controlesVisiveis
+            controlesVisiveis = true
         }) {
             AndroidView(
                 factory = { ctx -> PlayerView(ctx).apply {
@@ -1214,17 +1210,82 @@ private fun PlayerDuna(
                 update = { it.player = player; it.resizeMode = modoImagem },
                 modifier = Modifier.fillMaxSize()
             )
-            if (tituloVisivel) {
-                Row(
-                    Modifier.align(Alignment.TopStart).fillMaxWidth()
-                        .background(Color(0xB8000000)).padding(horizontal = 18.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+
+            if (controlesVisiveis) {
+                Column(
+                    Modifier.align(Alignment.TopStart).padding(start = 24.dp, top = 20.dp, end = 24.dp)
+                        .background(Color(0xB8000000), RoundedCornerShape(9.dp))
+                        .padding(horizontal = 15.dp, vertical = 9.dp)
                 ) {
-                    Box(Modifier.size(7.dp).background(if (tocando) Color(0xFFA63B60) else Dourado, RoundedCornerShape(50)))
-                    Spacer(Modifier.width(9.dp))
-                    Text(titulo, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(titulo, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+
+                Row(
+                    Modifier.align(Alignment.Center).background(Color(0x99000000), RoundedCornerShape(40.dp))
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    TextButton(onClick = {
+                        player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L))
+                        controlesVisiveis = true
+                    }) { Text("↶ 10s", color = Color.White, fontSize = 16.sp) }
+                    TextButton(onClick = {
+                        if (player.isPlaying) player.pause() else { falha = ""; player.play() }
+                        tocando = player.isPlaying
+                        controlesVisiveis = true
+                    }) {
+                        Text(if (tocando) "Ⅱ" else "▶", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    }
+                    TextButton(onClick = {
+                        if (duracao > 0L) player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao))
+                        controlesVisiveis = true
+                    }) { Text("10s ↷", color = Color.White, fontSize = 16.sp) }
+                }
+
+                Column(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .background(Color(0xD9100E12)).padding(horizontal = 26.dp, vertical = 8.dp)
+                ) {
+                    if (duracao > 0L) {
+                        Slider(
+                            value = posicao.coerceIn(0L, duracao).toFloat(),
+                            onValueChange = { player.seekTo(it.toLong()) },
+                            valueRange = 0f..duracao.toFloat(),
+                            modifier = Modifier.fillMaxWidth().height(17.dp),
+                            colors = SliderDefaults.colors(
+                                thumbColor = Dourado,
+                                activeTrackColor = Dourado,
+                                inactiveTrackColor = Color(0xFF75616A)
+                            )
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("${posicao / 60000}:${((posicao / 1000) % 60).toString().padStart(2, '0')}", color = Color.White, fontSize = 10.sp)
+                            Text("${duracao / 60000}:${((duracao / 1000) % 60).toString().padStart(2, '0')}", color = Color.White, fontSize = 10.sp)
+                        }
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { alternarVelocidade() }) {
+                            Text(if (velocidade2x) "2.0x ✓" else "2x", color = if (velocidade2x) Dourado else Color.White, fontSize = 13.sp)
+                        }
+                        TextButton(onClick = { alternarFormato() }) {
+                            Text("▣ ${formatos.first { it.first == modoImagem }.second}", color = Color.White, fontSize = 12.sp)
+                        }
+                        TextButton(onClick = { alternarLegendas() }) {
+                            Text(if (legendasAtivas) "CC ✓" else "CC  Legendas", color = if (legendasAtivas) Dourado else Color.White, fontSize = 13.sp)
+                        }
+                        TextButton(onClick = { onFechar?.invoke() ?: onTelaCheia() }) {
+                            Text("✕  FECHAR", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
+
             if (falha.isNotBlank()) {
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Não foi possível reproduzir", color = Color.White)
@@ -1234,158 +1295,26 @@ private fun PlayerDuna(
                     }
                 }
             }
-            if (controlesVisiveis) {
-                Row(
-                    Modifier.align(Alignment.Center).background(Color(0x99000000), RoundedCornerShape(32.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    TextButton(onClick = {
-                        if (duracao > 0L) player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L))
-                        controlesVisiveis = true
-                    }) { Text("↶ 10", color = Color.White, fontSize = 14.sp) }
-                    TextButton(onClick = {
-                        if (player.isPlaying) player.pause() else { falha = ""; player.play() }
-                        tocando = player.isPlaying
-                        controlesVisiveis = true
-                    }) {
-                        Text(if (tocando) "Ⅱ" else "▶", color = Color.White, fontSize = 25.sp)
-                    }
-                    TextButton(onClick = {
-                        if (duracao > 0L) player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao))
-                        controlesVisiveis = true
-                    }) { Text("10 ↷", color = Color.White, fontSize = 14.sp) }
-                }
-                if (duracao > 0L) {
-                    Column(
-                        Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                            .padding(start = 18.dp, end = 18.dp, bottom = 34.dp)
-                            .background(Color(0xAA100E12), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Slider(
-                            value = posicao.coerceIn(0L, duracao).toFloat(),
-                            onValueChange = { player.seekTo(it.toLong()) },
-                            valueRange = 0f..duracao.toFloat(),
-                            modifier = Modifier.fillMaxWidth().height(22.dp),
-                            colors = SliderDefaults.colors(
-                                thumbColor = Dourado,
-                                activeTrackColor = Dourado,
-                                inactiveTrackColor = Color(0xFF8A6672)
-                            )
-                        )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${posicao / 60000}:${((posicao / 1000) % 60).toString().padStart(2, '0')}", color = Color.White, fontSize = 9.sp)
-                            Text("${duracao / 60000}:${((duracao / 1000) % 60).toString().padStart(2, '0')}", color = Color.White, fontSize = 9.sp)
-                        }
-                    }
-                }
-                TextButton(
-                    onClick = { onFechar?.invoke() ?: onTelaCheia() },
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .background(Color(0xCC100E12)),
-                    contentPadding = PaddingValues(vertical = 2.dp)
-                ) {
-                    Text("VOLTAR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-            }
         }
         return
     }
 
     Box(
-        modifier.background(Color.Black)
-            .then(if (!telaCheia) Modifier.clickable { onTelaCheia() } else Modifier)
+        modifier.background(Color.Black).clickable { onTelaCheia() }
     ) {
-            AndroidView(
-                factory = { ctx -> PlayerView(ctx).apply {
-                    this.player = player
-                    useController = false
-                    resizeMode = modoImagem
-                    setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
-                    setShutterBackgroundColor(android.graphics.Color.BLACK)
-                    setKeepContentOnPlayerReset(true)
-                } },
-                update = { it.player = player; it.resizeMode = modoImagem },
-                modifier = Modifier.fillMaxSize()
-            )
-            if (!telaCheia && tituloVisivel) {
-                Row(
-                    Modifier.align(Alignment.TopStart).fillMaxWidth()
-                        .background(Color(0xB8000000)).padding(horizontal = 9.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(Modifier.size(6.dp).background(if (tocando) Color(0xFFA63B60) else Dourado, RoundedCornerShape(50)))
-                    Spacer(Modifier.width(7.dp))
-                    Text(titulo, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                }
-            }
-            if (!telaCheia && controlesVisiveis) {
-                Row(
-                    Modifier.align(Alignment.TopEnd).padding(5.dp)
-                        .background(Color(0xAA100E12), RoundedCornerShape(6.dp))
-                        .clickable {
-                            val idx = formatos.indexOfFirst { it.first == modoImagem }
-                            modoImagem = formatos[(idx + 1) % formatos.size].first
-                            controlesVisiveis = true
-                        }.padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(formatos.first { it.first == modoImagem }.second, color = Color.White, fontSize = 8.sp)
-                }
-                Row(
-                    Modifier.align(Alignment.Center).background(Color(0x99000000), RoundedCornerShape(30.dp))
-                        .padding(horizontal = 3.dp, vertical = 1.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    TextButton(onClick = {
-                        if (duracao > 0L) player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L))
-                        controlesVisiveis = true
-                    }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
-                        Text("↶ 10", color = Color.White, fontSize = 10.sp)
-                    }
-                    TextButton(onClick = {
-                        if (player.isPlaying) player.pause() else { falha = ""; player.play() }
-                        tocando = player.isPlaying
-                        controlesVisiveis = true
-                    }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) {
-                        Text(if (tocando) "Ⅱ" else "▶", color = Dourado, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    }
-                    TextButton(onClick = {
-                        if (duracao > 0L) player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao))
-                        controlesVisiveis = true
-                    }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
-                        Text("10 ↷", color = Color.White, fontSize = 10.sp)
-                    }
-                }
-                Column(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .background(Color(0xDD100E12)).padding(horizontal = 7.dp, vertical = 2.dp)
-                ) {
-                    if (duracao > 0L) {
-                        Slider(
-                            value = posicao.coerceAtMost(duracao).toFloat(),
-                            onValueChange = { player.seekTo(it.toLong()) },
-                            valueRange = 0f..duracao.toFloat(),
-                            modifier = Modifier.fillMaxWidth().height(20.dp),
-                            colors = SliderDefaults.colors(thumbColor = Dourado, activeTrackColor = Dourado, inactiveTrackColor = Color(0xFF8A6672))
-                        )
-                    }
-                }
-            }
-            if (falha.isNotBlank()) {
-                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Não foi possível reproduzir", color = Color.White, fontSize = 12.sp)
-                    Text(falha, color = Color(0xFF8A6672), fontSize = 9.sp)
-                    TextButton(onClick = { falha = ""; player.prepare(); player.play() }) {
-                        Text("TENTAR NOVAMENTE", color = Dourado)
-                    }
-                }
-            }
-        }
-
+        AndroidView(
+            factory = { ctx -> PlayerView(ctx).apply {
+                this.player = player
+                useController = false
+                resizeMode = modoImagem
+                setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
+                setShutterBackgroundColor(android.graphics.Color.BLACK)
+                setKeepContentOnPlayerReset(true)
+            } },
+            update = { it.player = player; it.resizeMode = modoImagem },
+            modifier = Modifier.fillMaxSize()
+        )
+    }
 }
 
 private fun carregarEpgXmltv(
