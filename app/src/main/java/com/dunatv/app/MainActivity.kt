@@ -53,7 +53,7 @@ import java.net.URL
 import java.net.URLEncoder
 import kotlin.concurrent.thread
 
-private const val SERVIDOR = "http://alp2.x500.cloud"
+private const val SERVIDOR = "http://aston.lat"
 private val Fundo = Color(0xFF090B12)
 private val Painel = Color(0xFF151925)
 private val Dourado = Color(0xFFD6AD62)
