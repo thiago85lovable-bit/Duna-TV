@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b0b0b"><title>Duna TV · Atualizações</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="bolt">ϟ</span><div><strong>DUNA TV</strong><small>PAINEL ADMINISTRATIVO</small></div></div>
+      <div class="nav active"><span>⇧</span> Atualizações</div>
+      <div class="sidebar-foot"><i></i> Servidor de distribuição</div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><div><span class="eyebrow">GERENCIAMENTO</span><h1>Atualizações do aplicativo</h1><p>Publique novas versões da Duna TV sem desinstalar a versão anterior.</p></div><div class="avatar">AD</div></header>
+      <section id="loginView" class="login-card hidden">
+        <div class="section-icon">⌑</div><h2>Acesso administrativo</h2><p>Entre para gerenciar as versões do aplicativo.</p>
+        <form id="loginForm"><label>Usuário<input name="username" autocomplete="username" required value="admin"></label><label>Senha<input name="password" type="password" autocomplete="current-password" required></label><button class="primary full">Entrar no painel <span>→</span></button><div id="loginError" class="error"></div></form>
+      </section>
+      <div id="adminView" class="hidden">
+        <section class="stats">
+          <article class="stat"><span>VERSÃO PUBLICADA</span><strong id="currentVersion">—</strong><small id="publishedAt">Nenhuma versão ainda</small></article>
+          <article class="stat"><span>VERSÕES NO HISTÓRICO</span><strong id="releaseCount">0</strong><small>Publicações registradas</small></article>
+          <article class="stat"><span>STATUS DO PAINEL</span><strong class="online"><i></i> Online</strong><small>Distribuição pela VPS</small></article>
+        </section>
+        <section class="panel publish">
+          <div class="panel-head"><div><span class="eyebrow">NOVA PUBLICAÇÃO</span><h2>Publicar atualização</h2><p>Envie a APK assinada com a mesma chave da versão instalada.</p></div><span class="tag">NOVA VERSÃO</span></div>
+          <form id="releaseForm">
+            <div class="form-grid">
+              <label>Nome da versão<input name="versionName" placeholder="Ex.: 1.2.0" required></label>
+              <label>Código da versão<input name="versionCode" type="number" min="1" step="1" placeholder="Ex.: 3" required></label>
+            </div>
+            <label>Novidades desta versão<textarea name="releaseNotes" rows="4" maxlength="4000" placeholder="Descreva as melhorias e correções..."></textarea></label>
+            <label class="upload-zone" for="apkFile"><span class="upload-icon">↑</span><strong id="fileTitle">Selecionar arquivo APK</strong><small id="fileHint">Toque para escolher a nova versão · até 500 MB</small><input id="apkFile" name="apk" type="file" accept=".apk,application/vnd.android.package-archive" required></label>
+            <label class="switch-row"><span><strong>Atualização obrigatória</strong><small>O usuário deverá atualizar antes de continuar usando o aplicativo.</small></span><input type="checkbox" name="mandatory"><i></i></label>
+            <div id="publishError" class="error"></div><div id="publishSuccess" class="success"></div>
+            <button class="primary" id="publishButton">Publicar atualização <span>→</span></button>
+          </form>
+        </section>
+        <section class="panel history"><div class="panel-head"><div><span class="eyebrow">CONTROLE DE VERSÕES</span><h2>Histórico de publicações</h2></div><button id="refreshButton" class="ghost">↻ Atualizar</button></div><div id="historyList" class="history-list"><div class="empty">Carregando histórico...</div></div></section>
+      </div>
+      <footer> DUNA TV <span>•</span> Central de atualizações segura</footer>
+    </main>
+  </div>
+</body></html>
