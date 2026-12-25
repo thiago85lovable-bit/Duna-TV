@@ -19,6 +19,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -131,8 +133,8 @@ fun VerificadorAtualizacao() {
                             atualizacao.optString("releaseNotes").ifBlank { "Melhorias e correções." }
                     )
                     if (baixando) {
-                        androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.size(androidx.compose.ui.unit.dp(12)))
-                        LinearProgressIndicator(progress = { progresso })
+                        androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
+                        LinearProgressIndicator(progress = progresso)
                         Text("Download: ${(progresso * 100).toInt()}%")
                     }
                 }
