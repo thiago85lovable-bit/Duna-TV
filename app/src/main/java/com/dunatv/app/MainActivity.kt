@@ -65,6 +65,7 @@ private val LoginAccent = Color(0xFFFF2E9D)
 
 data class Categoria(val id: String, val nome: String)
 data class Conteudo(val id: String, val nome: String, val imagem: String, val extensao: String = "", val epgChannelId: String = "")
+data class Favorito(val modulo: String, val conteudo: Conteudo)
 data class Episodio(val id: String, val nome: String, val temporada: String, val extensao: String)
 data class ProgramaEpg(val titulo: String, val inicio: String, val fim: String, val descricao: String)
 
@@ -273,6 +274,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     var carregando by remember { mutableStateOf(true) }
     var erro by remember { mutableStateOf("") }
     var itemSelecionado by remember { mutableStateOf<Conteudo?>(null) }
+    var moduloDetalhe by remember { mutableStateOf("FILMES") }
     var serieSelecionada by remember { mutableStateOf<Conteudo?>(null) }
     var episodios by remember { mutableStateOf(emptyList<Episodio>()) }
     var carregandoEpisodios by remember { mutableStateOf(false) }
@@ -299,6 +301,41 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     val cacheCategorias = remember { java.util.concurrent.ConcurrentHashMap<String, List<Categoria>>() }
     val cacheConteudos = remember { java.util.concurrent.ConcurrentHashMap<String, List<Conteudo>>() }
     val contexto = LocalContext.current
+    val preferenciasFavoritos = remember(contexto) { contexto.getSharedPreferences("duna_favoritos", android.content.Context.MODE_PRIVATE) }
+    var favoritos by remember(contexto) {
+        mutableStateOf(run {
+            val lista = mutableListOf<Favorito>()
+            try {
+                val json = JSONArray(preferenciasFavoritos.getString("lista", "[]") ?: "[]")
+                for (i in 0 until json.length()) {
+                    val obj = json.optJSONObject(i) ?: continue
+                    val modulo = obj.optString("modulo")
+                    val item = Conteudo(
+                        obj.optString("id"), obj.optString("nome"), obj.optString("imagem"),
+                        obj.optString("extensao"), obj.optString("epgChannelId")
+                    )
+                    if (modulo.isNotBlank() && item.id.isNotBlank()) lista.add(Favorito(modulo, item))
+                }
+            } catch (_: Exception) { }
+            lista
+        })
+    }
+    fun salvarFavoritos(lista: List<Favorito>) {
+        val json = JSONArray()
+        lista.forEach { fav ->
+            json.put(JSONObject().put("modulo", fav.modulo).put("id", fav.conteudo.id)
+                .put("nome", fav.conteudo.nome).put("imagem", fav.conteudo.imagem)
+                .put("extensao", fav.conteudo.extensao).put("epgChannelId", fav.conteudo.epgChannelId))
+        }
+        preferenciasFavoritos.edit().putString("lista", json.toString()).apply()
+    }
+    fun alternarFavorito(item: Conteudo, modulo: String) {
+        val chave = "$modulo:${item.id}"
+        val existe = favoritos.any { "${it.modulo}:${it.conteudo.id}" == chave }
+        favoritos = if (existe) favoritos.filterNot { "${it.modulo}:${it.conteudo.id}" == chave }
+            else favoritos + Favorito(modulo, item)
+        salvarFavoritos(favoritos)
+    }
     val playerCompartilhado = remember(contexto) { ExoPlayer.Builder(contexto).build() }
     DisposableEffect(playerCompartilhado) {
         onDispose { playerCompartilhado.release() }
@@ -456,6 +493,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
         // Entrar nos detalhes de qualquer filme/série encerra o conteúdo anterior imediatamente.
         pararReproducao()
         itemSelecionado = item
+        moduloDetalhe = modulo
         descricaoDetalhe = ""
         generoDetalhe = ""
         anoDetalhe = ""
@@ -515,7 +553,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             Column(Modifier.width(58.dp).fillMaxHeight().background(Color(0xFFF9E1E9)).padding(vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("D", color = Dourado, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                listOf("PESQUISA", "TV AO VIVO", "FILMES", "SÉRIES").forEach { nome ->
+                listOf("PESQUISA", "TV AO VIVO", "FILMES", "SÉRIES", "FAVORITOS").forEach { nome ->
                     val ativo = aba == nome
                     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)
                         .background(if (ativo) Color(0xFFF4AEC3) else Color.Transparent, RoundedCornerShape(5.dp))
@@ -534,14 +572,62 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             mostrarLista = false
                         }
                         .padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(when (nome) { "PESQUISA" -> "⌕"; "TV AO VIVO" -> "▣"; "FILMES" -> "▤"; else -> "▥" },
+                        Text(when (nome) { "PESQUISA" -> "⌕"; "TV AO VIVO" -> "▣"; "FILMES" -> "▤"; "SÉRIES" -> "▥"; else -> "♥" },
                             color = if (ativo) Color(0xFF3A2029) else Color(0xFF8A6672), fontSize = 17.sp)
-                        Text(when (nome) { "PESQUISA" -> "Buscar"; "TV AO VIVO" -> "Ao vivo"; "FILMES" -> "Filmes"; else -> "Séries" },
+                        Text(when (nome) { "PESQUISA" -> "Buscar"; "TV AO VIVO" -> "Ao vivo"; "FILMES" -> "Filmes"; "SÉRIES" -> "Séries"; else -> "Favoritos" },
                             color = if (ativo) Color(0xFF3A2029) else Color(0xFF8A6672), fontSize = 8.sp, maxLines = 1)
                     }
                 }
             }
-            if (aba == "PESQUISA") {
+            if (aba == "FAVORITOS") {
+                Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFFFDF1F5)).padding(18.dp)) {
+                    Text("MEUS FAVORITOS", color = Color(0xFF3A2029), fontSize = 19.sp, fontWeight = FontWeight.Black)
+                    Text("${favoritos.size} itens salvos neste aparelho", color = Color(0xFF8A6672), fontSize = 11.sp)
+                    Spacer(Modifier.height(12.dp))
+                    if (favoritos.isEmpty()) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Você ainda não adicionou favoritos.", color = Color(0xFF8A6672), fontSize = 13.sp)
+                        }
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = 112.dp), modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(favoritos, key = { "${it.modulo}:${it.conteudo.id}" }) { favorito ->
+                                Column(Modifier.fillMaxWidth().clickable {
+                                    if (favorito.modulo == "TV AO VIVO") {
+                                        aba = "TV AO VIVO"
+                                        canalAtual = favorito.conteudo
+                                        reproducao = favorito.conteudo.nome to "$SERVIDOR/live/${enc(usuario)}/${enc(senha)}/${favorito.conteudo.id}.ts"
+                                        epg = emptyList()
+                                        carregandoEpg = true
+                                        thread {
+                                            val lista = try { carregarEpgXmltv(usuario, senha, favorito.conteudo.epgChannelId, favorito.conteudo.id) } catch (_: Exception) { emptyList() }
+                                            contexto.mainExecutor.execute { if (canalAtual?.id == favorito.conteudo.id) { epg = lista; carregandoEpg = false } }
+                                        }
+                                    } else {
+                                        aba = favorito.modulo
+                                        categoriaSelecionada = "all"
+                                        abrirConteudo(favorito.conteudo, favorito.modulo)
+                                    }
+                                }) {
+                                    SubcomposeAsyncImage(
+                                        model = ImageRequest.Builder(contexto).data(favorito.conteudo.imagem.takeIf { it.isNotBlank() }).crossfade(true).build(),
+                                        contentDescription = favorito.conteudo.nome,
+                                        modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(Color(0xFFF9E1E9), RoundedCornerShape(7.dp)),
+                                        contentScale = ContentScale.Crop,
+                                        error = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("DUNA TV", color = Dourado, fontSize = 10.sp) } }
+                                    )
+                                    Spacer(Modifier.height(5.dp))
+                                    Text(favorito.conteudo.nome, color = Color(0xFF3A2029), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                    Text(favorito.modulo, color = Dourado, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (aba == "PESQUISA") {
                 Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFFFDF1F5)).padding(18.dp)) {
                     Text("PESQUISA INTELIGENTE", color = Color(0xFF3A2029), fontSize = 19.sp, fontWeight = FontWeight.Black)
                     Text("Encontre canais, filmes e séries em um só lugar.", color = Color(0xFF8A6672), fontSize = 11.sp)
@@ -973,16 +1059,16 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             .verticalScroll(rememberScrollState())
                     )
 
-                    var favoritoDetalhe by remember(item.id) { mutableStateOf(false) }
+                    val favoritoDetalhe = favoritos.any { it.modulo == moduloDetalhe && it.conteudo.id == item.id }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Button(
-                            enabled = aba != "SÉRIES" || episodios.isNotEmpty(),
+                            enabled = moduloDetalhe != "SÉRIES" || episodios.isNotEmpty(),
                             onClick = {
-                                if (aba == "SÉRIES") {
+                                if (moduloDetalhe == "SÉRIES") {
                                     val ep = episodios.firstOrNull { it.temporada == temporadaAtiva } ?: episodios.firstOrNull()
                                     if (ep != null) reproducao = "${ep.temporada} • ${ep.nome}" to "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
                                 } else {
@@ -1000,7 +1086,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             Text(if (aba == "SÉRIES") "▶ Assistir" else "▶ Assistir", fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
                         }
                         OutlinedButton(
-                            onClick = { favoritoDetalhe = !favoritoDetalhe },
+                            onClick = { alternarFavorito(item, moduloDetalhe) },
                             contentPadding = PaddingValues(horizontal = 13.dp, vertical = 0.dp),
                             modifier = Modifier.height(34.dp),
                             shape = RoundedCornerShape(18.dp),
@@ -1010,7 +1096,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         }
                     }
 
-                    if (aba == "SÉRIES") {
+                    if (moduloDetalhe == "SÉRIES") {
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
