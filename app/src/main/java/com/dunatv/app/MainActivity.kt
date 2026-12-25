@@ -27,7 +27,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.constraintlayout.compose.ConstraintLayout
+import androidx.constraintlayout.compose.Dimension
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -1167,6 +1170,9 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     onFechar = { pararReproducao() },
                     tvAoVivo = aba == "TV AO VIVO",
                     programaAtual = if (aba == "TV AO VIVO") epg.firstOrNull()?.titulo.orEmpty() else "",
+                    programaProximo = if (aba == "TV AO VIVO") epg.getOrNull(1)?.titulo.orEmpty() else "",
+                    logoCanal = if (aba == "TV AO VIVO") canalAtual?.imagem.orEmpty() else "",
+                    onListaCanais = { mostrarCanaisPlayer = !mostrarCanaisPlayer },
                     onControlesVisibilityChanged = { controlesTvVisiveis = it },
                     onProgress = { pos, dur ->
                         historicoAtual?.let { h ->
@@ -1175,13 +1181,6 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     }
                 )
                 if (aba == "TV AO VIVO") {
-                    if (controlesTvVisiveis) {
-                        PlayerOverlayButton(
-                            texto = "☰",
-                            modifier = Modifier.align(Alignment.BottomStart).padding(start = 22.dp, bottom = 22.dp),
-                            onClick = { mostrarCanaisPlayer = !mostrarCanaisPlayer }
-                        )
-                    }
                     if (mostrarCanaisPlayer) {
                         Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(300.dp)
                             .background(Color(0xE63A2029), RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)).padding(12.dp)) {
@@ -1675,6 +1674,21 @@ private fun PlayerOverlayButton(
 }
 
 @Composable
+private fun PlayerFooterAction(icone: String, texto: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier = modifier
+            .background(Color(0x55000000), RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(icone, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(texto, color = Color.White, fontSize = 14.sp)
+    }
+}
+
+@Composable
 private fun PlayerDuna(
     titulo: String,
     player: ExoPlayer,
@@ -1684,6 +1698,9 @@ private fun PlayerDuna(
     onFechar: (() -> Unit)? = null,
     tvAoVivo: Boolean = false,
     programaAtual: String = "",
+    programaProximo: String = "",
+    logoCanal: String = "",
+    onListaCanais: (() -> Unit)? = null,
     onControlesVisibilityChanged: ((Boolean) -> Unit)? = null,
     onProgress: ((Long, Long) -> Unit)? = null
 ) {
@@ -1717,7 +1734,7 @@ private fun PlayerDuna(
     LaunchedEffect(controlesVisiveis) {
         onControlesVisibilityChanged?.invoke(controlesVisiveis)
         if (controlesVisiveis) {
-            kotlinx.coroutines.delay(3500)
+            kotlinx.coroutines.delay(5000)
             controlesVisiveis = false
         }
     }
@@ -1760,7 +1777,25 @@ private fun PlayerDuna(
 
     if (telaCheia) {
         val view = LocalView.current
+        val contexto = LocalContext.current
         val dialogWindow = (view.parent as? DialogWindowProvider)?.window
+        var bloqueado by remember { mutableStateOf(false) }
+        var brilho by remember { mutableFloatStateOf(0.72f) }
+        val audioManager = remember { contexto.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager }
+        var volume by remember { mutableFloatStateOf(
+            audioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() /
+                audioManager.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        ) }
+        var proporcao by remember { mutableIntStateOf(0) }
+        val nomesProporcao = listOf("Ajustar", "Preencher", "Esticar", "16:9", "4:3")
+        val modosProporcao = listOf(
+            AspectRatioFrameLayout.RESIZE_MODE_FIT,
+            AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+            AspectRatioFrameLayout.RESIZE_MODE_FIT,
+            AspectRatioFrameLayout.RESIZE_MODE_FIT,
+            AspectRatioFrameLayout.RESIZE_MODE_FIT
+        )
+
         DisposableEffect(dialogWindow) {
             val window = dialogWindow
             val oldFlags = window?.decorView?.systemUiVisibility ?: 0
@@ -1799,92 +1834,161 @@ private fun PlayerDuna(
             }
         }
 
-        Box(Modifier.fillMaxSize().background(Color.Black).clickable {
-            controlesVisiveis = true
-        }) {
+        LaunchedEffect(brilho, dialogWindow) {
+            dialogWindow?.attributes = dialogWindow?.attributes?.apply { screenBrightness = brilho.coerceIn(0.05f, 1f) }
+        }
+
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
             AndroidView(
                 factory = { ctx -> PlayerView(ctx).apply {
                     this.player = player
                     useController = false
-                    resizeMode = modoImagem
+                    resizeMode = modosProporcao[proporcao]
                     setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
                     setKeepContentOnPlayerReset(false)
                 } },
-                update = { it.player = player; it.resizeMode = modoImagem; it.keepScreenOn = tvAoVivo && player.isPlaying },
+                update = { it.player = player; it.resizeMode = modosProporcao[proporcao]; it.keepScreenOn = tvAoVivo && player.isPlaying },
                 modifier = Modifier.fillMaxSize()
             )
 
-            if (controlesVisiveis) {
-                Column(
-                    Modifier.align(Alignment.TopStart).padding(start = 24.dp, top = 20.dp, end = 88.dp)
-                        .background(Color(0xB8000000), RoundedCornerShape(9.dp))
-                        .padding(horizontal = 15.dp, vertical = 9.dp)
-                ) {
-                    Text(titulo, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                }
+            if (controlesVisiveis || bloqueado) {
+                Box(Modifier.fillMaxSize().background(Color(0x35000000)).clickable {
+                    if (!bloqueado) controlesVisiveis = !controlesVisiveis
+                })
+            } else {
+                Box(Modifier.fillMaxSize().clickable { controlesVisiveis = true })
+            }
 
+            if (bloqueado) {
                 PlayerOverlayButton(
-                    texto = "✕",
+                    texto = "🔓",
                     modifier = Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 22.dp),
-                    onClick = { onFechar?.invoke() ?: onTelaCheia() }
+                    onClick = { bloqueado = false; controlesVisiveis = true }
                 )
+            } else if (controlesVisiveis) {
+                ConstraintLayout(Modifier.fillMaxSize()) {
+                    val (voltar, nome, trava, config, brilhoIcon, brilhoBarra, volumeIcon, volumeBarra,
+                        anterior, play, proximo, logo, agora, seguinte, canais, aspecto, multi) = createRefs()
 
-                Row(
-                    Modifier.align(Alignment.Center).background(Color(0x99000000), RoundedCornerShape(40.dp))
-                        .padding(horizontal = 7.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    PlayerOverlayButton(texto = "↶", tamanhoTexto = 20.sp, onClick = {
-                        player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L))
-                        controlesVisiveis = true
+                    PlayerOverlayButton("‹", Modifier.constrainAs(voltar) {
+                        start.linkTo(parent.start); end.linkTo(parent.end)
+                        top.linkTo(parent.top); bottom.linkTo(parent.bottom)
+                        horizontalBias = 0.06f; verticalBias = 0.11f
+                    }, onClick = { onFechar?.invoke() ?: onTelaCheia() })
+
+                    Text(titulo, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium,
+                        maxLines = 1, modifier = Modifier.constrainAs(nome) {
+                            start.linkTo(parent.start, margin = 0.dp); end.linkTo(parent.end, margin = 0.dp)
+                            top.linkTo(parent.top); bottom.linkTo(parent.bottom)
+                            horizontalBias = 0.11f; verticalBias = 0.11f
+                            width = Dimension.percent(0.55f)
+                        })
+
+                    PlayerOverlayButton(if (bloqueado) "🔓" else "🔒", Modifier.constrainAs(trava) {
+                        start.linkTo(parent.start); end.linkTo(parent.end); top.linkTo(parent.top); bottom.linkTo(parent.bottom)
+                        horizontalBias = 0.84f; verticalBias = 0.11f
+                    }, onClick = { bloqueado = true; controlesVisiveis = false })
+
+                    PlayerOverlayButton("⚙", Modifier.constrainAs(config) {
+                        start.linkTo(parent.start); end.linkTo(parent.end); top.linkTo(parent.top); bottom.linkTo(parent.bottom)
+                        horizontalBias = 0.94f; verticalBias = 0.11f
+                    }, onClick = { proporcao = (proporcao + 1) % nomesProporcao.size })
+
+                    Text("☼", color = Color.White, fontSize = 25.sp, modifier = Modifier.constrainAs(brilhoIcon) {
+                        start.linkTo(parent.start); end.linkTo(parent.end); top.linkTo(parent.top); bottom.linkTo(parent.bottom)
+                        horizontalBias = 0.10f; verticalBias = 0.27f
                     })
-                    PlayerOverlayButton(texto = if (tocando) "Ⅱ" else "▶", tamanhoTexto = 22.sp, onClick = {
+                    Slider(
+                        value = brilho, onValueChange = { brilho = it },
+                        valueRange = 0.05f..1f,
+                        modifier = Modifier.constrainAs(brilhoBarra) {
+                            start.linkTo(parent.start); end.linkTo(parent.end); top.linkTo(parent.top); bottom.linkTo(parent.bottom)
+                            horizontalBias = 0.10f; verticalBias = 0.51f
+                        }.rotate(-90f).width(180.dp).height(28.dp),
+                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.LightGray)
+                    )
+
+                    Text("◖))", color = Color.White, fontSize = 22.sp, modifier = Modifier.constrainAs(volumeIcon) {
+                        start.linkTo(parent.start); end.linkTo(parent.end); top.linkTo(parent.top); bottom.linkTo(parent.bottom)
+                        horizontalBias = 0.90f; verticalBias = 0.27f
+                    })
+                    Slider(
+                        value = volume, onValueChange = {
+                            volume = it
+                            audioManager.setStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+                                (it * audioManager.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)).toInt(),
+                                0)
+                        },
+                        valueRange = 0f..1f,
+                        modifier = Modifier.constrainAs(volumeBarra) {
+                            start.linkTo(parent.start); end.linkTo(parent.end); top.linkTo(parent.top); bottom.linkTo(parent.bottom)
+                            horizontalBias = 0.90f; verticalBias = 0.51f
+                        }.rotate(-90f).width(180.dp).height(28.dp),
+                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.LightGray)
+                    )
+
+                    PlayerOverlayButton("◀|", Modifier.constrainAs(anterior) {
+                        start.linkTo(parent.start); end.linkTo(parent.end); top.linkTo(parent.top); bottom.linkTo(parent.bottom)
+                        horizontalBias = 0.25f; verticalBias = 0.50f
+                    }, onClick = { player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L)) })
+
+                    PlayerOverlayButton(if (tocando) "Ⅱ" else "▶", Modifier.constrainAs(play) {
+                        start.linkTo(parent.start); end.linkTo(parent.end); top.linkTo(parent.top); bottom.linkTo(parent.bottom)
+                        horizontalBias = 0.50f; verticalBias = 0.50f
+                    }, tamanhoTexto = 30.sp, onClick = {
                         if (player.isPlaying) player.pause() else { falha = ""; player.play() }
                         tocando = player.isPlaying
-                        controlesVisiveis = true
                     })
-                    PlayerOverlayButton(texto = "↷", tamanhoTexto = 20.sp, onClick = {
-                        if (duracao > 0L) player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao))
-                        controlesVisiveis = true
-                    })
-                }
 
-                Column(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .background(Color.Transparent).padding(horizontal = 26.dp, vertical = 5.dp)
-                ) {
-                    if (duracao > 0L) {
-                        Slider(
-                            value = posicao.coerceIn(0L, duracao).toFloat(),
-                            onValueChange = { player.seekTo(it.toLong()) },
-                            valueRange = 0f..duracao.toFloat(),
-                            modifier = Modifier.fillMaxWidth().height(10.dp),
-                            colors = SliderDefaults.colors(
-                                thumbColor = Dourado,
-                                activeTrackColor = Dourado,
-                                inactiveTrackColor = Color(0xFF75616A)
-                            )
-                        )
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${posicao / 60000}:${((posicao / 1000) % 60).toString().padStart(2, '0')}", color = Color.White, fontSize = 10.sp)
-                            Text("${duracao / 60000}:${((duracao / 1000) % 60).toString().padStart(2, '0')}", color = Color.White, fontSize = 10.sp)
-                        }
-                    }
-                    if (tvAoVivo && programaAtual.isNotBlank()) {
-                        Text("AGORA: $programaAtual", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp))
-                    }
-                    if (!tvAoVivo) {
-                        Spacer(Modifier.height(5.dp))
-                        PlayerOverlayButton(
-                            texto = "${velocidadeAtual.toInt()}x",
-                            tamanhoTexto = 13.sp,
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
-                            onClick = { alternarVelocidade() }
+                    PlayerOverlayButton("|▶", Modifier.constrainAs(proximo) {
+                        start.linkTo(parent.start); end.linkTo(parent.end); top.linkTo(parent.top); bottom.linkTo(parent.bottom)
+                        horizontalBias = 0.74f; verticalBias = 0.50f
+                    }, onClick = { player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao)) })
+
+                    if (logoCanal.isNotBlank()) {
+                        SubcomposeAsyncImage(
+                            model = logoCanal, contentDescription = "Logo do canal",
+                            modifier = Modifier.constrainAs(logo) {
+                                start.linkTo(parent.start); end.linkTo(parent.end); top.linkTo(parent.top); bottom.linkTo(parent.bottom)
+                                horizontalBias = 0.06f; verticalBias = 0.78f
+                                width = Dimension.value(58.dp); height = Dimension.value(38.dp)
+                            }, contentScale = ContentScale.Fit
                         )
                     }
+
+                    Text("Agora: ${programaAtual.ifBlank { "Nenhum programa encontrado" }}",
+                        color = Color.White, fontSize = 15.sp, maxLines = 1,
+                        modifier = Modifier.constrainAs(agora) {
+                            start.linkTo(parent.start); end.linkTo(parent.end); top.linkTo(parent.top); bottom.linkTo(parent.bottom)
+                            horizontalBias = 0.10f; verticalBias = 0.72f
+                            width = Dimension.percent(0.72f)
+                        })
+                    Text("Próximo: ${programaProximo.ifBlank { "Nenhum programa encontrado" }}",
+                        color = Color.White, fontSize = 15.sp, maxLines = 1,
+                        modifier = Modifier.constrainAs(seguinte) {
+                            start.linkTo(parent.start); end.linkTo(parent.end); top.linkTo(parent.top); bottom.linkTo(parent.bottom)
+                            horizontalBias = 0.10f; verticalBias = 0.82f
+                            width = Dimension.percent(0.72f)
+                        })
+
+                    PlayerFooterAction("▣", "Lista de Canais", Modifier.constrainAs(canais) {
+                        start.linkTo(parent.start); end.linkTo(parent.end); top.linkTo(parent.top); bottom.linkTo(parent.bottom)
+                        horizontalBias = 0.23f; verticalBias = 0.93f
+                    }) { onListaCanais?.invoke() }
+
+                    PlayerFooterAction("□", nomesProporcao[proporcao], Modifier.constrainAs(aspecto) {
+                        start.linkTo(parent.start); end.linkTo(parent.end); top.linkTo(parent.top); bottom.linkTo(parent.bottom)
+                        horizontalBias = 0.50f; verticalBias = 0.93f
+                    }) {
+                        proporcao = (proporcao + 1) % nomesProporcao.size
+                        controlesVisiveis = true
+                    }
+
+                    PlayerFooterAction("▦", "Multi-tela", Modifier.constrainAs(multi) {
+                        start.linkTo(parent.start); end.linkTo(parent.end); top.linkTo(parent.top); bottom.linkTo(parent.bottom)
+                        horizontalBias = 0.77f; verticalBias = 0.93f
+                    }) { falha = "Multitelas será integrada na próxima etapa" }
                 }
             }
 
