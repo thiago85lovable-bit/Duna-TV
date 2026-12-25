@@ -659,3 +659,5 @@ body{background:var(--bg);color:var(--tx)}
 .live-control-separator{width:1px;height:19px;background:#ffffff35;display:block}
 .live-stage .inline-player .player-error{bottom:54px}
 @media(max-width:700px){.live-player-controls{bottom:8px;gap:6px;padding:5px 9px}.live-player-controls button{width:30px;height:29px;font-size:15px}}
+
+.live-player-controls svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
