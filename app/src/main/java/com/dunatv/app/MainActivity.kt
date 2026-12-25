@@ -77,6 +77,18 @@ data class Episodio(val id: String, val nome: String, val temporada: String, val
 data class ProgramaEpg(val titulo: String, val inicio: String, val fim: String, val descricao: String)
 
 class MainActivity : ComponentActivity() {
+    var reproduzindoAtivo: Boolean = false
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (reproduzindoAtivo && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            val parametros = android.app.PictureInPictureParams.Builder()
+                .setAspectRatio(android.util.Rational(16, 9))
+                .build()
+            enterPictureInPictureMode(parametros)
+        }
+    }
+
     private fun aplicarTelaImersiva() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
@@ -306,6 +318,11 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     var epg by remember { mutableStateOf(emptyList<ProgramaEpg>()) }
     var carregandoEpg by remember { mutableStateOf(false) }
     val contexto = LocalContext.current
+    val atividade = contexto as? MainActivity
+    DisposableEffect(reproducao) {
+        atividade?.reproduzindoAtivo = reproducao != null
+        onDispose { atividade?.reproduzindoAtivo = false }
+    }
     val preferenciasCatalogo = remember(contexto) { contexto.getSharedPreferences("duna_catalogo_cache", android.content.Context.MODE_PRIVATE) }
     val cacheCategorias = remember(contexto) {
         java.util.concurrent.ConcurrentHashMap<String, List<Categoria>>().apply {
@@ -1058,7 +1075,13 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                     }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("▶", color = Dourado, fontSize = 14.sp)
                                         Spacer(Modifier.width(8.dp))
-                                        Text(ep.nome, color = Color.White, fontSize = 11.sp, maxLines = 2)
+                                        Text(ep.nome, color = Color.White, fontSize = 11.sp, maxLines = 2, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = {
+                                            val url = "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
+                                            iniciarDownload(url, "${serieSelecionada?.nome ?: "Série"} - ${ep.temporada} - ${ep.nome}")
+                                        }, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
+                                            Text("↓", color = Dourado, fontSize = 16.sp)
+                                        }
                                     }
                                 }
                             }
