@@ -198,6 +198,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     var episodios by remember { mutableStateOf(emptyList<Episodio>()) }
     var carregandoEpisodios by remember { mutableStateOf(false) }
     var erroEpisodios by remember { mutableStateOf("") }
+    var requisicaoEpisodios by remember { mutableIntStateOf(0) }
     var reproducao by remember { mutableStateOf<Pair<String, String>?>(null) }
     var telaCheiaAtiva by remember { mutableStateOf(false) }
     var mostrarLista by remember { mutableStateOf(false) }
@@ -307,6 +308,8 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             episodios = emptyList()
             erroEpisodios = ""
             carregandoEpisodios = true
+            requisicaoEpisodios += 1
+            val requisicaoAtual = requisicaoEpisodios
             thread {
                 var lista = emptyList<Episodio>()
                 var falha = ""
@@ -318,9 +321,11 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     falha = "Não foi possível carregar os episódios."
                 }
                 contexto.mainExecutor.execute {
-                    episodios = lista
-                    erroEpisodios = falha
-                    carregandoEpisodios = false
+                    if (requisicaoEpisodios == requisicaoAtual && serieSelecionada?.id == item.id) {
+                        episodios = lista
+                        erroEpisodios = falha
+                        carregandoEpisodios = false
+                    }
                 }
             }
         } else {
@@ -414,7 +419,12 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                                 val json = JSONObject(chamadaXtream(usuario, senha, "get_short_epg", mapOf("stream_id" to item.id, "limit" to "5")))
                                                 lista = lerEpg(json)
                                             } catch (_: Exception) { }
-                                            contexto.mainExecutor.execute { epg = lista; carregandoEpg = false }
+                                            contexto.mainExecutor.execute {
+                                            if (canalAtual?.id == item.id) {
+                                                epg = lista
+                                                carregandoEpg = false
+                                            }
+                                        }
                                         }
                                     }.padding(horizontal = 5.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                                     SubcomposeAsyncImage(
@@ -591,6 +601,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             Row(Modifier.fillMaxWidth().background(if ((aba == "TV AO VIVO" && canalAtual?.id == item.id) || (aba != "TV AO VIVO" && destaque?.id == item.id)) Color(0x554F382A) else Color.Transparent, RoundedCornerShape(5.dp)).clickable {
                                 if (aba == "TV AO VIVO") {
                                     canalAtual = item
+                                    reproducao = item.nome to "$SERVIDOR/live/${enc(usuario)}/${enc(senha)}/${item.id}.ts"
                                     epg = emptyList()
                                     carregandoEpg = true
                                     thread {
@@ -867,6 +878,30 @@ private fun PlayerDuna(
                         if (duracao > 0L) player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao))
                         controlesVisiveis = true
                     }) { Text("10 ↷", color = Color.White, fontSize = 14.sp) }
+                }
+                if (duracao > 0L) {
+                    Column(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                            .padding(start = 18.dp, end = 18.dp, bottom = 34.dp)
+                            .background(Color(0xAA100E12), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Slider(
+                            value = posicao.coerceIn(0L, duracao).toFloat(),
+                            onValueChange = { player.seekTo(it.toLong()) },
+                            valueRange = 0f..duracao.toFloat(),
+                            modifier = Modifier.fillMaxWidth().height(22.dp),
+                            colors = SliderDefaults.colors(
+                                thumbColor = Dourado,
+                                activeTrackColor = Dourado,
+                                inactiveTrackColor = Color.Gray
+                            )
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("${posicao / 60000}:${((posicao / 1000) % 60).toString().padStart(2, '0')}", color = Color.White, fontSize = 9.sp)
+                            Text("${duracao / 60000}:${((duracao / 1000) % 60).toString().padStart(2, '0')}", color = Color.White, fontSize = 9.sp)
+                        }
+                    }
                 }
                 TextButton(
                     onClick = { onFechar?.invoke() ?: onTelaCheia() },
