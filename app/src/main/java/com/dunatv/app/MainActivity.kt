@@ -238,12 +238,13 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             val chaveConteudo = "$abaSolicitada:$categoriaSolicitada"
             val catsEmCache = cacheCategorias[abaSolicitada]
             val itemsEmCache = cacheConteudos[chaveConteudo]
-            if (catsEmCache != null) categorias = catsEmCache
+            if (catsEmCache != null) categorias = catsEmCache else categorias = emptyList()
             if (itemsEmCache != null) {
                 conteudos = itemsEmCache
                 carregando = false
                 erro = ""
             } else {
+                conteudos = emptyList()
                 carregando = true
                 erro = ""
             }
@@ -465,11 +466,17 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             } else {
                 Column(Modifier.width(larguraCategorias).fillMaxHeight().background(Color(0xFF241C1D)).padding(9.dp)) {
                     Text("CATEGORIAS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    androidx.compose.foundation.lazy.LazyColumn {
-                        item { CategoriaLinha("Todos", categoriaSelecionada == "all") { categoriaSelecionada = "all"; destaque = null } }
-                        items(categorias.size) { i ->
-                            val cat = categorias[i]
-                            CategoriaLinha(cat.nome, categoriaSelecionada == cat.id) { categoriaSelecionada = cat.id; destaque = null }
+                    when {
+                        carregando && categorias.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = Dourado, modifier = Modifier.size(20.dp))
+                        }
+                        erro.isNotBlank() && categorias.isEmpty() -> Text(erro, color = Color.LightGray, fontSize = 10.sp)
+                        else -> androidx.compose.foundation.lazy.LazyColumn {
+                            item { CategoriaLinha("Todos", categoriaSelecionada == "all") { categoriaSelecionada = "all"; destaque = null } }
+                            items(categorias.size) { i ->
+                                val cat = categorias[i]
+                                CategoriaLinha(cat.nome, categoriaSelecionada == cat.id) { categoriaSelecionada = cat.id; destaque = null }
+                            }
                         }
                     }
                 }
