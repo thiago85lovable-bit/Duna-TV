@@ -24,10 +24,12 @@ const idOf = item => String(item.stream_id ?? item.series_id ?? item.id ?? '')
 const titleOf = item => item.name || item.title || 'Sem título'
 const decodeURIComponentSafe = value => { try { return new TextDecoder().decode(Uint8Array.from(atob(value), c => c.charCodeAt(0))) } catch { return value } }
 
-function VideoPlayer({ source, title, onClose, inline = false, mini = false }) {
+function VideoPlayer({ source, title, onClose, inline = false, mini = false, live = false }) {
   const videoRef = useRef(null)
   const [error, setError] = useState('')
   const [expanded, setExpanded] = useState(false)
+  const [playing, setPlaying] = useState(true)
+  const [muted, setMuted] = useState(false)
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
@@ -82,6 +84,18 @@ function VideoPlayer({ source, title, onClose, inline = false, mini = false }) {
       else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen()
     } catch (error) { console.warn('Tela cheia:', error) }
   }
+  function togglePlayback() {
+    const video = videoRef.current
+    if (!video) return
+    if (video.paused) video.play().then(() => setPlaying(true)).catch(() => {})
+    else { video.pause(); setPlaying(false) }
+  }
+  function toggleMute() {
+    const video = videoRef.current
+    if (!video) return
+    video.muted = !video.muted
+    setMuted(video.muted)
+  }
   useEffect(() => {
     const sync = () => setExpanded(Boolean(document.fullscreenElement))
     document.addEventListener('fullscreenchange', sync)
@@ -89,7 +103,14 @@ function VideoPlayer({ source, title, onClose, inline = false, mini = false }) {
   }, [])
   return <div className={(inline ? 'player-layer inline-player' : 'player-layer') + (mini && !expanded ? ' mini-player' : '')}>
     {!mini || expanded ? <div className="player-top"><strong>{title}</strong><button className="close-player" onClick={onClose}>Parar</button></div> : <button className="mini-expand" onClick={expandPlayer} aria-label="Abrir em tela cheia">⛶</button>}
-    <video ref={videoRef} controls={!mini || expanded} autoPlay playsInline onDoubleClick={expandPlayer} />
+    <video ref={videoRef} controls={!live && (!mini || expanded)} autoPlay playsInline onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onDoubleClick={expandPlayer} />
+    {live && <div className="live-player-controls" aria-label="Controles da TV ao vivo">
+      <button type="button" onClick={togglePlayback} aria-label={playing ? 'Pausar' : 'Reproduzir'} title={playing ? 'Pausar' : 'Reproduzir'}>{playing ? 'Ⅱ' : '▶'}</button>
+      <span className="live-control-separator" />
+      <button type="button" onClick={toggleMute} aria-label={muted ? 'Ativar som' : 'Silenciar'} title={muted ? 'Ativar som' : 'Silenciar'}>{muted ? '◖̸' : '◖'}</button>
+      <span className="live-control-separator" />
+      <button type="button" onClick={expandPlayer} aria-label="Tela cheia" title="Tela cheia">⛶</button>
+    </div>}
     <div className="player-error">{error}</div>
   </div>
 }
@@ -247,6 +268,7 @@ export default function App() {
           <section className="live-stage">
             {player ? (
               <>
+                <VideoPlayer inline live source={player.url} title={player.title} onClose={() => setPlayer(null)} />
                 <section className="epg-panel">
                   <h2 className="epg-channel-title">{player.title}</h2>
                   <div className="epg-title">PROGRAMAÇÃO</div>
@@ -311,6 +333,6 @@ export default function App() {
         </section>
       )}
     </main>
-    {player && <VideoPlayer mini source={player.url} title={player.title} onClose={() => setPlayer(null)} />}
+    {player && tab !== 'live' && <VideoPlayer mini source={player.url} title={player.title} onClose={() => setPlayer(null)} />}
   </div>
 }
