@@ -73,6 +73,7 @@ data class Categoria(val id: String, val nome: String)
 data class Conteudo(val id: String, val nome: String, val imagem: String, val extensao: String = "", val epgChannelId: String = "")
 data class Favorito(val modulo: String, val conteudo: Conteudo)
 data class DownloadOffline(val downloadId: Long, val nome: String, val caminho: String, val url: String)
+data class ProgressoDownload(val baixado: Long, val total: Long, val velocidade: Long, val status: Int)
 data class Episodio(val id: String, val nome: String, val temporada: String, val extensao: String)
 data class ProgramaEpg(val titulo: String, val inicio: String, val fim: String, val descricao: String)
 
@@ -365,6 +366,28 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             lista
         })
     }
+    val progressoDownloads = remember { androidx.compose.runtime.mutableStateMapOf<Long, ProgressoDownload>() }
+    val amostrasDownloads = remember { mutableMapOf<Long, Pair<Long, Long>>() }
+    LaunchedEffect(downloads) {
+        while (true) {
+            downloads.forEach { item ->
+                val cursor = try { gerenciadorDownloads.query(DownloadManager.Query().setFilterById(item.downloadId)) } catch (_: Exception) { null }
+                try {
+                    if (cursor != null && cursor.moveToFirst()) {
+                        val baixado = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                        val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                        val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                        val agora = System.currentTimeMillis()
+                        val anterior = amostrasDownloads[item.downloadId]
+                        val velocidade = if (anterior != null && agora > anterior.second) ((baixado - anterior.first).coerceAtLeast(0L) * 1000L / (agora - anterior.second)) else 0L
+                        amostrasDownloads[item.downloadId] = baixado to agora
+                        progressoDownloads[item.downloadId] = ProgressoDownload(baixado, total, velocidade, status)
+                    }
+                } catch (_: Exception) { } finally { cursor?.close() }
+            }
+            kotlinx.coroutines.delay(1000)
+        }
+    }
     fun salvarDownloads(lista: List<DownloadOffline>) {
         val json = JSONArray()
         lista.forEach { json.put(JSONObject().put("id", it.downloadId).put("nome", it.nome).put("caminho", it.caminho).put("url", it.url)) }
@@ -384,6 +407,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             val id = gerenciadorDownloads.enqueue(pedido)
             downloads = (downloads + DownloadOffline(id, nome, destino.absolutePath, url)).toMutableList()
             salvarDownloads(downloads)
+            aba = "DOWNLOADS"
         } catch (_: Exception) { }
     }
     fun excluirDownload(item: DownloadOffline) {
@@ -692,7 +716,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             if (aba == "DOWNLOADS") {
                 Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFFFDF1F5)).padding(18.dp)) {
                     Text("MEUS DOWNLOADS", color = Color(0xFF3A2029), fontSize = 19.sp, fontWeight = FontWeight.Black)
-                    Text("${downloads.size} arquivos registrados neste aparelho", color = Color(0xFF8A6672), fontSize = 11.sp)
+                    Text("${downloads.size} arquivos • atualização em tempo real", color = Color(0xFF8A6672), fontSize = 11.sp)
                     Spacer(Modifier.height(12.dp))
                     if (downloads.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -702,6 +726,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(downloads, key = { it.downloadId }) { item ->
                                 val cursor = try { gerenciadorDownloads.query(DownloadManager.Query().setFilterById(item.downloadId)) } catch (_: Exception) { null }
+                                val metricas = progressoDownloads[item.downloadId]
                                 var statusTexto = "Na fila"
                                 var progresso = 0
                                 var concluido = false
@@ -711,10 +736,12 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                             DownloadManager.STATUS_SUCCESSFUL -> { statusTexto = if (File(item.caminho).exists()) "Disponível offline" else "Arquivo não encontrado"; concluido = File(item.caminho).exists(); progresso = 100 }
                                             DownloadManager.STATUS_FAILED -> statusTexto = "Falha no download"
                                             DownloadManager.STATUS_RUNNING -> {
-                                                val baixado = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                                                val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                                                val baixado = metricas?.baixado ?: cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                                                val total = metricas?.total ?: cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
                                                 progresso = if (total > 0) (baixado * 100 / total).toInt() else 0
-                                                statusTexto = "Baixando • $progresso%"
+                                                val velocidade = metricas?.velocidade ?: 0L
+                                                val restante = if (velocidade > 0 && total > baixado) formatarTempo((total - baixado) / velocidade) else "calculando"
+                                                statusTexto = "Baixando • $progresso% • ${formatarBytes(velocidade)}/s • faltam $restante • ${formatarBytes(baixado)} / ${if (total > 0) formatarBytes(total) else "tamanho desconhecido"}"
                                             }
                                             DownloadManager.STATUS_PAUSED -> statusTexto = "Pausado"
                                         }
@@ -1311,6 +1338,17 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.weight(1f)
                             )
+                            if (episodios.isNotEmpty()) {
+                                Button(onClick = {
+                                    episodios.forEach { ep ->
+                                        val url = "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
+                                        iniciarDownload(url, "${item.nome} - ${ep.temporada} - ${ep.nome}")
+                                    }
+                                    aba = "DOWNLOADS"
+                                }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp), colors = ButtonDefaults.buttonColors(containerColor = Dourado, contentColor = Color.White)) {
+                                    Text("↓ BAIXAR TUDO", fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                             Box {
                                 OutlinedButton(
                                     onClick = { menuTemporadasAberto = true },
@@ -1372,8 +1410,8 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Box(
-                                            Modifier.size(32.dp)
-                                                .background(Color(0xFFF9E1E9), RoundedCornerShape(50)),
+                                            Modifier.size(width = 42.dp, height = 28.dp)
+                                                .background(Color(0xFFF9E1E9), RoundedCornerShape(6.dp)),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text("▶", color = Dourado, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -1389,13 +1427,12 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                             )
                                             Text("Toque para assistir", color = Color(0xFF8A6672), fontSize = 9.sp)
                                         }
-                                        TextButton(onClick = {
+                                        Button(onClick = {
                                             val url = "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
                                             iniciarDownload(url, "${serieSelecionada?.nome ?: "Série"} - ${ep.temporada} - ${ep.nome}")
-                                        }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) {
-                                            Text("↓", color = Dourado, fontSize = 16.sp)
+                                        }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp), modifier = Modifier.height(30.dp), colors = ButtonDefaults.buttonColors(containerColor = Dourado, contentColor = Color.White)) {
+                                            Text("BAIXAR", fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                         }
-                                        Text("▶", color = Dourado, fontSize = 12.sp)
                                     }
                                 }
                             }
@@ -1790,6 +1827,24 @@ private fun lerEpisodios(json: JSONObject): List<Episodio> {
         }
     }
     return resultado
+}
+
+private fun formatarBytes(valor: Long): String {
+    if (valor <= 0L) return "0 B"
+    val unidades = listOf("B", "KB", "MB", "GB")
+    var n = valor.toDouble()
+    var i = 0
+    while (n >= 1024 && i < unidades.lastIndex) { n /= 1024.0; i++ }
+    return String.format(java.util.Locale.US, "%.1f %s", n, unidades[i])
+}
+
+private fun formatarTempo(segundos: Long): String {
+    val s = segundos.coerceAtLeast(0L)
+    return when {
+        s >= 3600 -> "${s / 3600}h ${(s % 3600) / 60}min"
+        s >= 60 -> "${s / 60}min ${s % 60}s"
+        else -> "${s}s"
+    }
 }
 
 private fun limparNumeracao(valor: String): String =
