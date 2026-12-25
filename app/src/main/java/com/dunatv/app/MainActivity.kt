@@ -298,9 +298,34 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     var canalAtual by remember { mutableStateOf<Conteudo?>(null) }
     var epg by remember { mutableStateOf(emptyList<ProgramaEpg>()) }
     var carregandoEpg by remember { mutableStateOf(false) }
-    val cacheCategorias = remember { java.util.concurrent.ConcurrentHashMap<String, List<Categoria>>() }
-    val cacheConteudos = remember { java.util.concurrent.ConcurrentHashMap<String, List<Conteudo>>() }
     val contexto = LocalContext.current
+    val preferenciasCatalogo = remember(contexto) { contexto.getSharedPreferences("duna_catalogo_cache", android.content.Context.MODE_PRIVATE) }
+    val cacheCategorias = remember(contexto) {
+        java.util.concurrent.ConcurrentHashMap<String, List<Categoria>>().apply {
+            preferenciasCatalogo.all.forEach { (chave, valor) ->
+                if (chave.startsWith("categorias:") && valor is String) try {
+                    val lista = lerCategorias(JSONArray(valor))
+                    put(chave.removePrefix("categorias:"), lista)
+                } catch (_: Exception) { }
+            }
+        }
+    }
+    val cacheConteudos = remember(contexto) {
+        java.util.concurrent.ConcurrentHashMap<String, List<Conteudo>>().apply {
+            preferenciasCatalogo.all.forEach { (chave, valor) ->
+                if (chave.startsWith("conteudos:") && valor is String) try {
+                    val modulo = chave.removePrefix("conteudos:").substringBeforeLast(":")
+                    val json = JSONArray(valor)
+                    val lista = mutableListOf<Conteudo>()
+                    for (i in 0 until json.length()) {
+                        val obj = json.optJSONObject(i) ?: continue
+                        lista.add(Conteudo(obj.optString("id"), obj.optString("nome"), obj.optString("imagem"), obj.optString("extensao"), obj.optString("epgChannelId")))
+                    }
+                    put(chave.removePrefix("conteudos:"), lista)
+                } catch (_: Exception) { }
+            }
+        }
+    }
     val preferenciasFavoritos = remember(contexto) { contexto.getSharedPreferences("duna_favoritos", android.content.Context.MODE_PRIVATE) }
     var favoritos by remember(contexto) {
         mutableStateOf(run {
@@ -415,6 +440,18 @@ private fun TelaCatalogo(usuario: String, senha: String) {
         }
     }
 
+    fun salvarCacheCategorias(modulo: String, lista: List<Categoria>) {
+        val json = JSONArray()
+        lista.forEach { json.put(JSONObject().put("category_id", it.id).put("category_name", it.nome)) }
+        preferenciasCatalogo.edit().putString("categorias:$modulo", json.toString()).apply()
+    }
+    fun salvarCacheConteudos(chave: String, lista: List<Conteudo>) {
+        val json = JSONArray()
+        lista.forEach { json.put(JSONObject().put("id", it.id).put("nome", it.nome).put("imagem", it.imagem)
+            .put("extensao", it.extensao).put("epgChannelId", it.epgChannelId)) }
+        preferenciasCatalogo.edit().putString("conteudos:$chave", json.toString()).apply()
+    }
+
     LaunchedEffect(aba, categoriaSelecionada) {
         val abaSolicitada = aba
         val categoriaSolicitada = categoriaSelecionada
@@ -437,7 +474,9 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                 carregando = true
                 erro = ""
             }
-            if (itemsEmCache == null || catsEmCache == null) {
+            val chaveAtualizacao = "atualizado:$chaveConteudo"
+            val cacheVencido = System.currentTimeMillis() - preferenciasCatalogo.getLong(chaveAtualizacao, 0L) > 6L * 60L * 60L * 1000L
+            if (itemsEmCache == null || catsEmCache == null || cacheVencido) {
                 thread {
                     var cats = catsEmCache ?: emptyList()
                     var items = itemsEmCache ?: emptyList()
@@ -455,12 +494,12 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         }
                         val params = if (categoriaSolicitada == "all") emptyMap()
                             else mapOf("category_id" to categoriaSolicitada)
-                        val futureCats = if (catsEmCache == null) {
+                        val futureCats = if (catsEmCache == null || cacheVencido) {
                             java.util.concurrent.CompletableFuture.supplyAsync {
                                 lerCategorias(JSONArray(chamadaXtream(usuario, senha, categoriaAction)))
                             }
                         } else null
-                        val futureItems = if (itemsEmCache == null) {
+                        val futureItems = if (itemsEmCache == null || cacheVencido) {
                             java.util.concurrent.CompletableFuture.supplyAsync {
                                 lerConteudos(JSONArray(chamadaXtream(usuario, senha, conteudoAction, params)), abaSolicitada)
                             }
@@ -468,13 +507,18 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         if (futureCats != null) {
                             cats = futureCats.get()
                             cacheCategorias[abaSolicitada] = cats
+                            salvarCacheCategorias(abaSolicitada, cats)
                         }
                         if (futureItems != null) {
                             items = futureItems.get()
                             cacheConteudos[chaveConteudo] = items
+                            salvarCacheConteudos(chaveConteudo, items)
                         }
+                        preferenciasCatalogo.edit().putLong(chaveAtualizacao, System.currentTimeMillis()).apply()
                     } catch (_: Exception) {
-                        falha = "Não foi possível carregar o catálogo. Tente novamente."
+                        if (catsEmCache == null || itemsEmCache == null) {
+                            falha = "Não foi possível carregar o catálogo. Tente novamente."
+                        }
                     }
                     contexto.mainExecutor.execute {
                         if (aba == abaSolicitada && categoriaSelecionada == categoriaSolicitada) {
