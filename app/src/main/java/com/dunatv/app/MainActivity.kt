@@ -263,14 +263,24 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             "FILMES" -> "get_vod_streams"
                             else -> "get_series"
                         }
-                        if (catsEmCache == null) {
-                            cats = lerCategorias(JSONArray(chamadaXtream(usuario, senha, categoriaAction)))
+                        val params = if (categoriaSolicitada == "all") emptyMap()
+                            else mapOf("category_id" to categoriaSolicitada)
+                        val futureCats = if (catsEmCache == null) {
+                            java.util.concurrent.CompletableFuture.supplyAsync {
+                                lerCategorias(JSONArray(chamadaXtream(usuario, senha, categoriaAction)))
+                            }
+                        } else null
+                        val futureItems = if (itemsEmCache == null) {
+                            java.util.concurrent.CompletableFuture.supplyAsync {
+                                lerConteudos(JSONArray(chamadaXtream(usuario, senha, conteudoAction, params)), abaSolicitada)
+                            }
+                        } else null
+                        if (futureCats != null) {
+                            cats = futureCats.get()
                             cacheCategorias[abaSolicitada] = cats
                         }
-                        if (itemsEmCache == null) {
-                            val params = if (categoriaSelecionada == "all") emptyMap()
-                                else mapOf("category_id" to categoriaSolicitada)
-                            items = lerConteudos(JSONArray(chamadaXtream(usuario, senha, conteudoAction, params)), abaSolicitada)
+                        if (futureItems != null) {
+                            items = futureItems.get()
                             cacheConteudos[chaveConteudo] = items
                         }
                     } catch (_: Exception) {
