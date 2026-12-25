@@ -1870,7 +1870,8 @@ private fun PlayerDuna(
             } else if (controlesVisiveis) {
                 ConstraintLayout(Modifier.fillMaxSize()) {
                     val (voltar, nome, trava, config, brilhoIcon, brilhoBarra, volumeIcon, volumeBarra,
-                        anterior, play, proximo, logo, agora, seguinte, canais, aspecto, multi) = createRefs()
+                        anterior, play, proximo, logo, agora, seguinte, canais, aspecto) = createRefs()
+                    val multi = createRef()
 
                     PlayerOverlayButton("‹", Modifier.constrainAs(voltar) {
                         start.linkTo(parent.start); end.linkTo(parent.end)
