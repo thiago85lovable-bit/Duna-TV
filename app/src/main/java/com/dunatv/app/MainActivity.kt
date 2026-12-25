@@ -281,6 +281,9 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     var reproducao by remember { mutableStateOf<Pair<String, String>?>(null) }
     var telaCheiaAtiva by remember { mutableStateOf(false) }
     var mostrarLista by remember { mutableStateOf(false) }
+    var consultaPesquisa by remember { mutableStateOf("") }
+    var resultadosPesquisa by remember { mutableStateOf(emptyList<Pair<String, Conteudo>>()) }
+    var pesquisando by remember { mutableStateOf(false) }
     var canalAtual by remember { mutableStateOf<Conteudo?>(null) }
     var epg by remember { mutableStateOf(emptyList<ProgramaEpg>()) }
     var carregandoEpg by remember { mutableStateOf(false) }
@@ -312,6 +315,21 @@ private fun TelaCatalogo(usuario: String, senha: String) {
         reproducao = null
         telaCheiaAtiva = false
         mostrarEpisodiosPlayer = false
+    }
+
+    LaunchedEffect(aba == "PESQUISA") {
+        if (aba == "PESQUISA" && resultadosPesquisa.isEmpty()) {
+            pesquisando = true
+            thread {
+                val encontrados = mutableListOf<Pair<String, Conteudo>>()
+                listOf("TV AO VIVO" to "get_live_streams", "FILMES" to "get_vod_streams", "SÉRIES" to "get_series").forEach { (modulo, acao) ->
+                    try {
+                        lerConteudos(JSONArray(chamadaXtream(usuario, senha, acao)), modulo).forEach { encontrados.add(modulo to it) }
+                    } catch (_: Exception) { }
+                }
+                contexto.mainExecutor.execute { resultadosPesquisa = encontrados; pesquisando = false }
+            }
+        }
     }
 
     LaunchedEffect(aba, categoriaSelecionada) {
@@ -451,13 +469,14 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             Column(Modifier.width(58.dp).fillMaxHeight().background(Color(0xFFF9E1E9)).padding(vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("D", color = Dourado, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                listOf("INÍCIO", "TV AO VIVO", "FILMES", "SÉRIES").forEach { nome ->
+                listOf("PESQUISA", "TV AO VIVO", "FILMES", "SÉRIES").forEach { nome ->
                     val ativo = aba == nome
                     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)
                         .background(if (ativo) Color(0xFFF4AEC3) else Color.Transparent, RoundedCornerShape(5.dp))
                         .clickable {
                             if (nome != aba) pararReproducao()
                             aba = nome
+                            if (nome == "PESQUISA") { consultaPesquisa = ""; resultadosPesquisa = emptyList(); pesquisando = false }
                             categoriaSelecionada = "all"
                             destaque = null
                             canalAtual = null
@@ -469,17 +488,76 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             mostrarLista = false
                         }
                         .padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(when (nome) { "INÍCIO" -> "⌂"; "TV AO VIVO" -> "▣"; "FILMES" -> "▤"; else -> "▥" },
+                        Text(when (nome) { "PESQUISA" -> "⌕"; "TV AO VIVO" -> "▣"; "FILMES" -> "▤"; else -> "▥" },
                             color = if (ativo) Color(0xFF3A2029) else Color(0xFF8A6672), fontSize = 17.sp)
-                        Text(when (nome) { "INÍCIO" -> "Início"; "TV AO VIVO" -> "Ao vivo"; "FILMES" -> "Filmes"; else -> "Séries" },
+                        Text(when (nome) { "PESQUISA" -> "Buscar"; "TV AO VIVO" -> "Ao vivo"; "FILMES" -> "Filmes"; else -> "Séries" },
                             color = if (ativo) Color(0xFF3A2029) else Color(0xFF8A6672), fontSize = 8.sp, maxLines = 1)
                     }
                 }
             }
-            if (aba == "INÍCIO") {
-                Column(Modifier.weight(1f).fillMaxHeight().padding(24.dp), verticalArrangement = Arrangement.Center) {
-                    Text("Bem-vindo à Duna TV", color = Color(0xFF3A2029), fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Text("Escolha uma seção no menu.", color = Color(0xFF8A6672), fontSize = 14.sp)
+            if (aba == "PESQUISA") {
+                Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFFFDF1F5)).padding(18.dp)) {
+                    Text("PESQUISA INTELIGENTE", color = Color(0xFF3A2029), fontSize = 19.sp, fontWeight = FontWeight.Black)
+                    Text("Encontre canais, filmes e séries em um só lugar.", color = Color(0xFF8A6672), fontSize = 11.sp)
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = consultaPesquisa, onValueChange = { consultaPesquisa = it },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        placeholder = { Text("Digite o nome do canal, filme ou série") },
+                        leadingIcon = { Text("⌕", color = Dourado, fontSize = 22.sp) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color(0xFF3A2029), unfocusedTextColor = Color(0xFF3A2029),
+                            focusedBorderColor = Dourado, unfocusedBorderColor = Color(0xFFD9B9C5), cursorColor = Dourado
+                        )
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    val termo = consultaPesquisa.trim()
+                    val filtrados = if (termo.isBlank()) emptyList() else resultadosPesquisa
+                        .filter { it.second.nome.contains(termo, ignoreCase = true) }
+                        .sortedWith(compareBy<Pair<String, Conteudo>> { if (it.second.nome.equals(termo, true)) 0 else 1 }.thenBy { it.second.nome })
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (termo.isBlank()) "BUSQUE EM TODO O CATÁLOGO" else "${filtrados.size} RESULTADOS",
+                            color = Dourado, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        if (pesquisando) CircularProgressIndicator(Modifier.size(16.dp), color = Dourado, strokeWidth = 2.dp)
+                    }
+                    when {
+                        pesquisando && resultadosPesquisa.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Dourado) }
+                        termo.isBlank() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Digite o que deseja assistir.", color = Color(0xFF8A6672), fontSize = 13.sp) }
+                        filtrados.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Nenhum resultado encontrado.", color = Color(0xFF8A6672), fontSize = 13.sp) }
+                        else -> LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = 112.dp), modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(vertical = 12.dp, horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(filtrados) { (modulo, item) ->
+                                Column(Modifier.fillMaxWidth().clickable {
+                                    if (modulo == "TV AO VIVO") {
+                                        aba = "TV AO VIVO"; categoriaSelecionada = "all"; canalAtual = item
+                                        reproducao = item.nome to "$SERVIDOR/live/${enc(usuario)}/${enc(senha)}/${item.id}.ts"
+                                        epg = emptyList(); carregandoEpg = true
+                                        thread {
+                                            val lista = try { carregarEpgXmltv(usuario, senha, item.epgChannelId, item.id) } catch (_: Exception) { emptyList() }
+                                            contexto.mainExecutor.execute { if (canalAtual?.id == item.id) { epg = lista; carregandoEpg = false } }
+                                        }
+                                    } else {
+                                        aba = modulo; categoriaSelecionada = "all"; abrirConteudo(item)
+                                    }
+                                }) {
+                                    SubcomposeAsyncImage(
+                                        model = ImageRequest.Builder(contexto).data(item.imagem.takeIf { it.isNotBlank() }).crossfade(true).build(),
+                                        contentDescription = item.nome,
+                                        modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(Color(0xFFF9E1E9), RoundedCornerShape(7.dp)),
+                                        contentScale = ContentScale.Crop,
+                                        error = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("DUNA TV", color = Dourado, fontSize = 10.sp) } }
+                                    )
+                                    Spacer(Modifier.height(5.dp))
+                                    Text(item.nome, color = Color(0xFF3A2029), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                    Text(modulo, color = Dourado, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
                 }
             } else if (aba == "TV AO VIVO") {
                 Column(Modifier.width(larguraCategorias).fillMaxHeight().background(Color(0xFFF9E1E9)).padding(9.dp)) {
@@ -546,21 +624,18 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         }
                     }
                 }
-                Column(Modifier.weight(0.70f).fillMaxHeight().background(Color(0xFFFDF1F5)).padding(horizontal = 6.dp, vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.weight(0.70f).fillMaxHeight().background(Color(0xFFFDF1F5)).padding(0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (reproducao != null && !telaCheiaAtiva) {
                         MiniPlayerCanal(reproducao!!.first, playerCompartilhado,
-                            modifier = Modifier.fillMaxWidth(0.8f).align(Alignment.CenterHorizontally),
+                            modifier = Modifier.fillMaxWidth().aspectRatio(2.05f),
                             onTelaCheia = { telaCheiaAtiva = true })
                     } else if (reproducao == null) {
-                        Box(Modifier.fillMaxWidth(0.8f).align(Alignment.CenterHorizontally).aspectRatio(2f)
-                            .background(Color.Black, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(2.05f).background(Color.Black), contentAlignment = Alignment.Center) {
                             Text("Escolha um canal", color = Color(0xFF8A6672), fontSize = 11.sp)
                         }
                     }
-                    Spacer(Modifier.height(7.dp))
-                    Text("PROGRAMAÇÃO • EPG", color = Dourado, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(5.dp))
-                    TextButton(onClick = { mostrarLista = true }, modifier = Modifier.align(Alignment.End)) { Text("☷ LISTA", color = Dourado, fontSize = 10.sp) }
+                    Text("PROGRAMAÇÃO • EPG", color = Dourado, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.fillMaxWidth().padding(start = 10.dp, top = 5.dp, bottom = 5.dp))
                     when {
                         canalAtual == null -> Text("A programação aparecerá aqui.", color = Color(0xFF8A6672), fontSize = 10.sp)
                         carregandoEpg -> CircularProgressIndicator(color = Dourado, modifier = Modifier.size(18.dp))
@@ -767,21 +842,31 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                 horizontalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 // Capa inteira à esquerda, ocupando toda a altura disponível.
-                SubcomposeAsyncImage(
-                    model = ImageRequest.Builder(contexto)
-                        .data(item.imagem.takeIf { it.isNotBlank() })
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = item.nome,
-                    modifier = Modifier.weight(0.38f).fillMaxHeight()
-                        .background(Color(0xFFF9E1E9), RoundedCornerShape(10.dp)),
-                    contentScale = ContentScale.Fit,
-                    error = {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("DUNA TV", color = Dourado, fontSize = 12.sp)
-                        }
-                    }
-                )
+                Box(Modifier.weight(0.38f).fillMaxHeight()) {
+                    SubcomposeAsyncImage(
+                        model = ImageRequest.Builder(contexto).data(item.imagem.takeIf { it.isNotBlank() }).crossfade(true).build(),
+                        contentDescription = item.nome,
+                        modifier = Modifier.fillMaxSize().background(Color(0xFFF9E1E9), RoundedCornerShape(10.dp)),
+                        contentScale = ContentScale.Fit,
+                        error = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("DUNA TV", color = Dourado, fontSize = 12.sp) } }
+                    )
+                    Button(
+                        onClick = {
+                            if (aba == "SÉRIES") {
+                                val ep = episodios.firstOrNull { it.temporada == temporadaAtiva } ?: episodios.firstOrNull()
+                                if (ep != null) reproducao = "${ep.temporada} • ${ep.nome}" to "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
+                            } else {
+                                val ext = item.extensao.ifBlank { "mp4" }
+                                reproducao = item.nome to "$SERVIDOR/movie/${enc(usuario)}/${enc(senha)}/${item.id}.$ext"
+                            }
+                            itemSelecionado = null
+                            telaCheiaAtiva = true
+                        },
+                        modifier = Modifier.align(Alignment.BottomStart).padding(14.dp).fillMaxWidth(0.82f).height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA63B60), contentColor = Color.White),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text("▶  ASSISTIR AGORA", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                }
 
                 // Informações, sinopse e episódios ficam na área restante.
                 Column(
@@ -804,7 +889,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             onClick = { itemSelecionado = null },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                         ) {
-                            Text("✕  FECHAR", color = Dourado, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("←  VOLTAR", color = Dourado, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -922,23 +1007,6 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                     }
                                 }
                             }
-                        }
-                    } else {
-                        Button(
-                            onClick = {
-                                val ext = item.extensao.ifBlank { "mp4" }
-                                reproducao = item.nome to "$SERVIDOR/movie/${enc(usuario)}/${enc(senha)}/${item.id}.$ext"
-                                itemSelecionado = null
-                                telaCheiaAtiva = true
-                            },
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFA63B60),
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("▶  ASSISTIR AGORA", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
