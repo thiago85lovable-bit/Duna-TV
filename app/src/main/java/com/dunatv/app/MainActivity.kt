@@ -59,7 +59,7 @@ private val Painel = Color(0xFFFFFFFF)
 private val Dourado = Color(0xFFA63B60)
 
 data class Categoria(val id: String, val nome: String)
-data class Conteudo(val id: String, val nome: String, val imagem: String, val extensao: String = "")
+data class Conteudo(val id: String, val nome: String, val imagem: String, val extensao: String = "", val epgChannelId: String = "")
 data class Episodio(val id: String, val nome: String, val temporada: String, val extensao: String)
 data class ProgramaEpg(val titulo: String, val inicio: String, val fim: String, val descricao: String)
 
@@ -445,15 +445,14 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                         thread {
                                             var lista = emptyList<ProgramaEpg>()
                                             try {
-                                                val json = JSONObject(chamadaXtream(usuario, senha, "get_short_epg", mapOf("stream_id" to item.id, "limit" to "5")))
-                                                lista = lerEpg(json)
+                                                lista = carregarEpgXmltv(usuario, senha, item.epgChannelId, item.id)
                                             } catch (_: Exception) { }
                                             contexto.mainExecutor.execute {
-                                            if (canalAtual?.id == item.id) {
-                                                epg = lista
-                                                carregandoEpg = false
+                                                if (canalAtual?.id == item.id) {
+                                                    epg = lista
+                                                    carregandoEpg = false
+                                                }
                                             }
-                                        }
                                         }
                                     }.padding(horizontal = 5.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                                     SubcomposeAsyncImage(
@@ -652,10 +651,14 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                     thread {
                                         var lista = emptyList<ProgramaEpg>()
                                         try {
-                                            val json = JSONObject(chamadaXtream(usuario, senha, "get_short_epg", mapOf("stream_id" to item.id, "limit" to "5")))
-                                            lista = lerEpg(json)
+                                            lista = carregarEpgXmltv(usuario, senha, item.epgChannelId, item.id)
                                         } catch (_: Exception) { }
-                                        contexto.mainExecutor.execute { epg = lista; carregandoEpg = false }
+                                        contexto.mainExecutor.execute {
+                                            if (canalAtual?.id == item.id) {
+                                                epg = lista
+                                                carregandoEpg = false
+                                            }
+                                        }
                                     }
                                 } else destaque = item
                                 mostrarLista = false
@@ -1258,18 +1261,66 @@ private fun PlayerDuna(
     }
 }
 
-private fun lerEpg(json: JSONObject): List<ProgramaEpg> {
-    val array = json.optJSONArray("epg_listings") ?: return emptyList()
-    val lista = mutableListOf<ProgramaEpg>()
-    for (i in 0 until array.length()) {
-        val obj = array.optJSONObject(i) ?: continue
-        val titulo = obj.optString("title").ifBlank { obj.optString("name") }
-        if (titulo.isNotBlank()) lista.add(ProgramaEpg(titulo,
-            obj.optString("start").ifBlank { obj.optString("start_time") },
-            obj.optString("end").ifBlank { obj.optString("stop_time") },
-            obj.optString("description")))
+private fun carregarEpgXmltv(
+    usuario: String,
+    senha: String,
+    epgChannelId: String,
+    streamId: String
+): List<ProgramaEpg> {
+    val url = URL("$SERVIDOR/xmltv.php?username=${enc(usuario)}&password=${enc(senha)}")
+    val conexao = (url.openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 20000
+        readTimeout = 60000
+        setRequestProperty("Accept", "application/xml,text/xml")
     }
-    return lista
+    try {
+        if (conexao.responseCode !in 200..299) throw IllegalStateException("Falha ao baixar XMLTV")
+        val parser = android.util.Xml.newPullParser()
+        parser.setInput(conexao.inputStream, "UTF-8")
+        val idsAceitos = setOf(epgChannelId, streamId).filter { it.isNotBlank() }.toSet()
+        val programas = mutableListOf<ProgramaEpg>()
+        var evento = parser.eventType
+        var canal = ""
+        var inicio = ""
+        var fim = ""
+        var titulo = ""
+        var descricao = ""
+        while (evento != org.xmlpull.v1.XmlPullParser.END_DOCUMENT && programas.size < 12) {
+            when (evento) {
+                org.xmlpull.v1.XmlPullParser.START_TAG -> when (parser.name) {
+                    "programme" -> {
+                        canal = parser.getAttributeValue(null, "channel").orEmpty()
+                        inicio = parser.getAttributeValue(null, "start").orEmpty()
+                        fim = parser.getAttributeValue(null, "stop").orEmpty()
+                        titulo = ""
+                        descricao = ""
+                    }
+                    "title" -> if (canal in idsAceitos) titulo = parser.nextText().trim()
+                    "desc" -> if (canal in idsAceitos) descricao = parser.nextText().trim()
+                }
+                org.xmlpull.v1.XmlPullParser.END_TAG -> if (parser.name == "programme" &&
+                    canal in idsAceitos && titulo.isNotBlank()) {
+                    programas.add(ProgramaEpg(titulo, horarioXmltv(inicio), horarioXmltv(fim), descricao))
+                }
+            }
+            evento = parser.next()
+        }
+        return programas
+    } finally {
+        conexao.disconnect()
+    }
+}
+
+private fun horarioXmltv(valor: String): String {
+    return try {
+        val formatoEntrada = java.text.SimpleDateFormat("yyyyMMddHHmmss Z", java.util.Locale.US)
+        val data = formatoEntrada.parse(valor.trim())
+            ?: return valor.takeIf { it.length >= 12 }?.substring(8, 12)?.let { "${it.substring(0, 2)}:${it.substring(2, 4)}" }.orEmpty()
+        java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(data)
+    } catch (_: Exception) {
+        valor.takeIf { it.length >= 12 }?.substring(8, 12)?.let { "${it.substring(0, 2)}:${it.substring(2, 4)}" }.orEmpty()
+    }
 }
 
 @Composable
@@ -1360,7 +1411,8 @@ private fun lerConteudos(json: JSONArray, aba: String): List<Conteudo> {
         val nome = obj.optString("name", "Sem título")
         val imagem = if (aba == "SÉRIES") obj.optString("cover") else obj.optString("stream_icon")
         val ext = obj.optString("container_extension")
-        if (id.isNotBlank()) lista.add(Conteudo(id, nome, imagem, ext))
+        val epgId = obj.optString("epg_channel_id").ifBlank { obj.optString("epg_id") }
+        if (id.isNotBlank()) lista.add(Conteudo(id, nome, imagem, ext, epgId))
     }
     return lista
 }
