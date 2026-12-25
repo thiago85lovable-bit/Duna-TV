@@ -475,13 +475,15 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                 Column(Modifier.weight(0.70f).fillMaxHeight().background(Color(0xFFFDF1F5)).padding(horizontal = 6.dp, vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (reproducao != null && !telaCheiaAtiva) {
                         MiniPlayerCanal(reproducao!!.first, playerCompartilhado,
-                            modifier = Modifier.fillMaxWidth(), onTelaCheia = { telaCheiaAtiva = true })
+                            modifier = Modifier.fillMaxWidth(0.8f).align(Alignment.CenterHorizontally),
+                            onTelaCheia = { telaCheiaAtiva = true })
                     } else if (reproducao == null) {
-                        Box(Modifier.fillMaxWidth().weight(0.52f).background(Color.Black, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth(0.8f).align(Alignment.CenterHorizontally).aspectRatio(2f)
+                            .background(Color.Black, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
                             Text("Escolha um canal", color = Color(0xFF8A6672), fontSize = 11.sp)
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(7.dp))
                     Text("PROGRAMAÇÃO • EPG", color = Dourado, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(5.dp))
                     TextButton(onClick = { mostrarLista = true }, modifier = Modifier.align(Alignment.End)) { Text("☷ LISTA", color = Dourado, fontSize = 10.sp) }
@@ -489,7 +491,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         canalAtual == null -> Text("A programação aparecerá aqui.", color = Color(0xFF8A6672), fontSize = 10.sp)
                         carregandoEpg -> CircularProgressIndicator(color = Dourado, modifier = Modifier.size(18.dp))
                         epg.isEmpty() -> Text("Não há informações de programação disponíveis para este canal.", color = Color(0xFF8A6672), fontSize = 10.sp)
-                        else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(0.48f, fill = false), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             items(epg.size) { i ->
                                 val programa = epg[i]
                                 Column(Modifier.fillMaxWidth().background(Color(0xFFFFFFFF), RoundedCornerShape(4.dp)).padding(7.dp)) {
