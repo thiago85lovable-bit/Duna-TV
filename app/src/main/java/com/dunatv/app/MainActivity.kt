@@ -227,14 +227,16 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     val nomeCategoriaAtual = categorias.firstOrNull { it.id == categoriaSelecionada }?.nome ?: "Todos"
 
     LaunchedEffect(aba, categoriaSelecionada) {
-        if (aba == "INÍCIO") {
+        val abaSolicitada = aba
+        val categoriaSolicitada = categoriaSelecionada
+        if (abaSolicitada == "INÍCIO") {
             categorias = emptyList()
             conteudos = emptyList()
             carregando = false
             erro = ""
         } else {
-            val chaveConteudo = "$aba:$categoriaSelecionada"
-            val catsEmCache = cacheCategorias[aba]
+            val chaveConteudo = "$abaSolicitada:$categoriaSolicitada"
+            val catsEmCache = cacheCategorias[abaSolicitada]
             val itemsEmCache = cacheConteudos[chaveConteudo]
             if (catsEmCache != null) categorias = catsEmCache
             if (itemsEmCache != null) {
@@ -251,31 +253,31 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     var items = itemsEmCache ?: emptyList()
                     var falha = ""
                     try {
-                        val categoriaAction = when (aba) {
+                        val categoriaAction = when (abaSolicitada) {
                             "TV AO VIVO" -> "get_live_categories"
                             "FILMES" -> "get_vod_categories"
                             else -> "get_series_categories"
                         }
-                        val conteudoAction = when (aba) {
+                        val conteudoAction = when (abaSolicitada) {
                             "TV AO VIVO" -> "get_live_streams"
                             "FILMES" -> "get_vod_streams"
                             else -> "get_series"
                         }
                         if (catsEmCache == null) {
                             cats = lerCategorias(JSONArray(chamadaXtream(usuario, senha, categoriaAction)))
-                            cacheCategorias[aba] = cats
+                            cacheCategorias[abaSolicitada] = cats
                         }
                         if (itemsEmCache == null) {
                             val params = if (categoriaSelecionada == "all") emptyMap()
-                                else mapOf("category_id" to categoriaSelecionada)
-                            items = lerConteudos(JSONArray(chamadaXtream(usuario, senha, conteudoAction, params)), aba)
+                                else mapOf("category_id" to categoriaSolicitada)
+                            items = lerConteudos(JSONArray(chamadaXtream(usuario, senha, conteudoAction, params)), abaSolicitada)
                             cacheConteudos[chaveConteudo] = items
                         }
                     } catch (_: Exception) {
                         falha = "Não foi possível carregar o catálogo. Tente novamente."
                     }
                     contexto.mainExecutor.execute {
-                        if (aba == "TV AO VIVO" || aba == "FILMES" || aba == "SÉRIES") {
+                        if (aba == abaSolicitada && categoriaSelecionada == categoriaSolicitada) {
                             categorias = cats
                             conteudos = items
                             erro = falha
