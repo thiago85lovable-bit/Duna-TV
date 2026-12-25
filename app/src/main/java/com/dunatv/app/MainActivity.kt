@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         aplicarTelaImersiva()
-        setContent { TelaLogin() }
+        setContent { TelaLogin(); VerificadorAtualizacao() }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
