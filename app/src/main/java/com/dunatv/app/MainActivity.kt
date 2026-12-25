@@ -712,7 +712,6 @@ private fun PlayerDuna(
             override fun onIsPlayingChanged(isPlaying: Boolean) { tocando = isPlaying }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 falha = error.errorCodeName
-                estado = "Falha na reprodução"
             }
         }
         player.addListener(listener)
@@ -956,9 +955,6 @@ private fun PlayerDuna(
                             modifier = Modifier.fillMaxWidth().height(20.dp),
                             colors = SliderDefaults.colors(thumbColor = Dourado, activeTrackColor = Dourado, inactiveTrackColor = Color(0xFF8A6672))
                         )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()) {
                     }
                 }
             }
