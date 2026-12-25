@@ -194,6 +194,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     var carregando by remember { mutableStateOf(true) }
     var erro by remember { mutableStateOf("") }
     var itemSelecionado by remember { mutableStateOf<Conteudo?>(null) }
+    var serieSelecionada by remember { mutableStateOf<Conteudo?>(null) }
     var episodios by remember { mutableStateOf(emptyList<Episodio>()) }
     var carregandoEpisodios by remember { mutableStateOf(false) }
     var erroEpisodios by remember { mutableStateOf("") }
@@ -288,6 +289,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
 
     fun abrirConteudo(item: Conteudo) {
         if (aba == "SÉRIES") {
+            serieSelecionada = item
             itemSelecionado = item
             episodios = emptyList()
             erroEpisodios = ""
@@ -511,14 +513,26 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             onDismissRequest = { telaCheiaAtiva = false },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
         ) {
-            PlayerDuna(
-                titulo = reproducao!!.first,
-                player = playerCompartilhado,
-                modifier = Modifier.fillMaxSize(),
-                telaCheia = true,
-                onTelaCheia = { telaCheiaAtiva = false },
-                onFechar = { telaCheiaAtiva = false }
-            )
+            Box(Modifier.fillMaxSize()) {
+                PlayerDuna(
+                    titulo = reproducao!!.first,
+                    player = playerCompartilhado,
+                    modifier = Modifier.fillMaxSize(),
+                    telaCheia = true,
+                    onTelaCheia = { telaCheiaAtiva = false },
+                    onFechar = { telaCheiaAtiva = false }
+                )
+                if (aba == "SÉRIES" && serieSelecionada != null) {
+                    TextButton(
+                        onClick = { itemSelecionado = serieSelecionada },
+                        modifier = Modifier.align(Alignment.Center),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                    ) {
+                        Text("⌃", color = Color.White.copy(alpha = 0.72f), fontSize = 38.sp,
+                            fontWeight = FontWeight.Light)
+                    }
+                }
+            }
         }
     }
 
