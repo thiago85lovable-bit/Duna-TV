@@ -41,6 +41,15 @@ function safeEqual(a, b) {
   const right = Buffer.from(String(b));
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 }
+function hashFile(filePath) {
+  return new Promise((resolve, reject) => {
+    const hash = crypto.createHash("sha256");
+    const stream = fs.createReadStream(filePath);
+    stream.on("data", chunk => hash.update(chunk));
+    stream.on("error", reject);
+    stream.on("end", () => resolve(hash.digest("hex")));
+  });
+}
 function requireAdmin(req, res, next) {
   if (req.session && req.session.admin === true) return next();
   return res.status(401).json({ error: "Não autorizado." });
@@ -64,7 +73,7 @@ app.use(session({
   secret: process.env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
-  cookie: { httpOnly: true, sameSite: "strict", secure: process.env.COOKIE_SECURE === "true", maxAge: 8 *  60 * 60 * 1000 }
+  cookie: { httpOnly: true, sameSite: "strict", secure: process.env.COOKIE_SECURE === "true", maxAge: 8 * 60 * 60 * 1000 }
 }));
 app.use(express.static(path.join(ROOT, "public"), { index: "index.html", etag: true }));
 
@@ -85,7 +94,7 @@ app.get("/api/admin/csrf", (req, res) => {
   if (!req.session.csrf) req.session.csrf = crypto.randomBytes(32).toString("hex");
   res.json({ csrfToken: req.session.csrf, authenticated: req.session.admin === true });
 });
-app.post("/api/admin/login", loginLimiter, (req, res) => {
+app.post("/api/admin/login", loginLimiter, requireCsrf, (req, res) => {
   const username = String(req.body.username || "");
   const password = String(req.body.password || "");
   if (!safeEqual(username, process.env.ADMIN_USER || "admin") || !safeEqual(password, process.env.ADMIN_PASSWORD)) {
@@ -123,7 +132,7 @@ app.post("/api/admin/releases", requireAdmin, requireCsrf, (req, res) => {
         fs.unlinkSync(req.file.path);
         return res.status(400).json({ error: "O código da versão precisa ser maior que o da última publicação." });
       }
-      const hash = crypto.createHash("sha256").update(fs.readFileSync(req.file.path)).digest("hex");
+      const hash = await hashFile(req.file.path);
       const release = {
         id: crypto.randomUUID(), versionName, versionCode, releaseNotes, mandatory,
         fileName: req.file.filename, originalFileName: path.basename(req.file.originalname),
