@@ -849,7 +849,7 @@ private fun PlayerDuna(
             )
             if (falha.isNotBlank()) {
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Não foi possível reproduzir", color = Color(0xFF3A2029))
+                    Text("Não foi possível reproduzir", color = Color.White)
                     Text(falha, color = Color(0xFF8A6672), fontSize = 11.sp)
                     TextButton(onClick = { falha = ""; player.prepare(); player.play() }) {
                         Text("TENTAR NOVAMENTE", color = Dourado)
@@ -866,18 +866,18 @@ private fun PlayerDuna(
                     TextButton(onClick = {
                         if (duracao > 0L) player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L))
                         controlesVisiveis = true
-                    }) { Text("↶ 10", color = Color(0xFF3A2029), fontSize = 14.sp) }
+                    }) { Text("↶ 10", color = Color.White, fontSize = 14.sp) }
                     TextButton(onClick = {
                         if (player.isPlaying) player.pause() else { falha = ""; player.play() }
                         tocando = player.isPlaying
                         controlesVisiveis = true
                     }) {
-                        Text(if (tocando) "Ⅱ" else "▶", color = Color(0xFF3A2029), fontSize = 25.sp)
+                        Text(if (tocando) "Ⅱ" else "▶", color = Color.White, fontSize = 25.sp)
                     }
                     TextButton(onClick = {
                         if (duracao > 0L) player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao))
                         controlesVisiveis = true
-                    }) { Text("10 ↷", color = Color(0xFF3A2029), fontSize = 14.sp) }
+                    }) { Text("10 ↷", color = Color.White, fontSize = 14.sp) }
                 }
                 if (duracao > 0L) {
                     Column(
@@ -898,8 +898,8 @@ private fun PlayerDuna(
                             )
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${posicao / 60000}:${((posicao / 1000) % 60).toString().padStart(2, '0')}", color = Color(0xFF3A2029), fontSize = 9.sp)
-                            Text("${duracao / 60000}:${((duracao / 1000) % 60).toString().padStart(2, '0')}", color = Color(0xFF3A2029), fontSize = 9.sp)
+                            Text("${posicao / 60000}:${((posicao / 1000) % 60).toString().padStart(2, '0')}", color = Color.White, fontSize = 9.sp)
+                            Text("${duracao / 60000}:${((duracao / 1000) % 60).toString().padStart(2, '0')}", color = Color.White, fontSize = 9.sp)
                         }
                     }
                 }
@@ -909,18 +909,18 @@ private fun PlayerDuna(
                         .background(Color(0xCC100E12)),
                     contentPadding = PaddingValues(vertical = 2.dp)
                 ) {
-                    Text("VOLTAR", color = Color(0xFF3A2029), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("VOLTAR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
         return
     }
 
-    Column(modifier.background(Color(0xFF3A2029), RoundedCornerShape(10.dp)).padding(7.dp)) {
+    Column(modifier.background(Color(0xFFF9E1E9), RoundedCornerShape(10.dp)).padding(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(7.dp).background(if (tocando) Color(0xFFA63B60) else Dourado, RoundedCornerShape(50)))
             Spacer(Modifier.width(7.dp))
-            Text(titulo, color = Color(0xFF3A2029), fontSize = if (telaCheia) 16.sp else 10.sp,
+            Text(titulo, color = Color.White, fontSize = if (telaCheia) 16.sp else 10.sp,
                 fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
             if (telaCheia && onFechar != null) {
                 TextButton(onClick = onFechar) { Text("FECHAR", color = Dourado) }
@@ -954,7 +954,7 @@ private fun PlayerDuna(
                         }.padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(formatos.first { it.first == modoImagem }.second, color = Color(0xFF3A2029), fontSize = 8.sp)
+                    Text(formatos.first { it.first == modoImagem }.second, color = Color.White, fontSize = 8.sp)
                 }
                 Row(
                     Modifier.align(Alignment.Center).background(Color(0x99000000), RoundedCornerShape(30.dp))
@@ -966,7 +966,7 @@ private fun PlayerDuna(
                         if (duracao > 0L) player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L))
                         controlesVisiveis = true
                     }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
-                        Text("↶ 10", color = Color(0xFF3A2029), fontSize = 10.sp)
+                        Text("↶ 10", color = Color.White, fontSize = 10.sp)
                     }
                     TextButton(onClick = {
                         if (player.isPlaying) player.pause() else { falha = ""; player.play() }
@@ -979,7 +979,7 @@ private fun PlayerDuna(
                         if (duracao > 0L) player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao))
                         controlesVisiveis = true
                     }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
-                        Text("10 ↷", color = Color(0xFF3A2029), fontSize = 10.sp)
+                        Text("10 ↷", color = Color.White, fontSize = 10.sp)
                     }
                 }
                 Column(
@@ -999,7 +999,7 @@ private fun PlayerDuna(
                         modifier = Modifier.fillMaxWidth()) {
                         TextButton(onClick = { mostrarInfo = !mostrarInfo; controlesVisiveis = true },
                             contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
-                            Text("INFO", color = Color(0xFF3A2029), fontSize = 8.sp)
+                            Text("INFO", color = Color.White, fontSize = 8.sp)
                         }
 
                     }
@@ -1007,7 +1007,7 @@ private fun PlayerDuna(
             }
             if (falha.isNotBlank()) {
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Não foi possível reproduzir", color = Color(0xFF3A2029), fontSize = 12.sp)
+                    Text("Não foi possível reproduzir", color = Color.White, fontSize = 12.sp)
                     Text(falha, color = Color(0xFF8A6672), fontSize = 9.sp)
                     TextButton(onClick = { falha = ""; player.prepare(); player.play() }) {
                         Text("TENTAR NOVAMENTE", color = Dourado)
@@ -1021,7 +1021,7 @@ private fun PlayerDuna(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(estado, color = Color(0xFF3A2029), fontSize = if (telaCheia) 11.sp else 8.sp, maxLines = 1)
+                    Text(estado, color = Color.White, fontSize = if (telaCheia) 11.sp else 8.sp, maxLines = 1)
                     Text(resolucao, color = Dourado, fontSize = if (telaCheia) 11.sp else 8.sp)
                 }
             }
@@ -1043,10 +1043,10 @@ private fun PlayerDuna(
                 val idx = formatos.indexOfFirst { it.first == modoImagem }
                 modoImagem = formatos[(idx + 1) % formatos.size].first
             }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                Text(formatos.first { it.first == modoImagem }.second, color = Color(0xFF3A2029), fontSize = if (telaCheia) 12.sp else 8.sp)
+                Text(formatos.first { it.first == modoImagem }.second, color = Color.White, fontSize = if (telaCheia) 12.sp else 8.sp)
             }
             TextButton(onClick = { mostrarInfo = !mostrarInfo }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                Text("INFO", color = Color(0xFF3A2029), fontSize = if (telaCheia) 12.sp else 8.sp)
+                Text("INFO", color = Color.White, fontSize = if (telaCheia) 12.sp else 8.sp)
             }
             TextButton(onClick = onTelaCheia, contentPadding = PaddingValues(horizontal = 4.dp)) {
                 Text("VOLTAR", color = Dourado, fontSize = 12.sp)
@@ -1078,7 +1078,7 @@ private fun PlayerDuna(
                     modifier = Modifier.weight(1f),
                     colors = SliderDefaults.colors(thumbColor = Dourado, activeTrackColor = Dourado)
                 )
-                Text("${(volume * 100).toInt()}%", color = Color(0xFF3A2029), fontSize = 10.sp)
+                Text("${(volume * 100).toInt()}%", color = Color.White, fontSize = 10.sp)
             }
         } else {
             Text(
@@ -1209,8 +1209,8 @@ private fun lerConteudos(json: JSONArray, aba: String): List<Conteudo> {
 
 @Composable
 private fun campoCores() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = Color(0xFF3A2029),
-    unfocusedTextColor = Color(0xFF3A2029),
+    focusedTextColor = Color.White,
+    unfocusedTextColor = Color.White,
     focusedBorderColor = Dourado,
     unfocusedBorderColor = Color.DarkGray,
     focusedLabelColor = Dourado,
