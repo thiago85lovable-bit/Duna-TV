@@ -571,7 +571,12 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     if (mostrarEpisodiosPlayer) {
                         Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(300.dp)
                             .background(Color(0xF2FDF1F5), RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)).padding(12.dp)) {
-                            Text("EPISÓDIOS", color = Dourado, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("EPISÓDIOS", color = Dourado, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { mostrarEpisodiosPlayer = false }, contentPadding = PaddingValues(4.dp)) {
+                                    Text("✕", color = Color(0xFF3A2029), fontSize = 16.sp)
+                                }
+                            }
                             Spacer(Modifier.height(10.dp))
                             Box {
                                 OutlinedButton(onClick = { menuTemporadasAberto = true }, modifier = Modifier.fillMaxWidth()) {
