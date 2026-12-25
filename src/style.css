@@ -647,3 +647,15 @@ body{background:var(--bg);color:var(--tx)}
 }
 /* Mini player permanece acima das telas sem cobrir cabeçalhos */
 .app-shell>.mini-player{border:2px solid #fff;border-radius:10px;box-shadow:0 5px 22px #71364b35}
+
+
+/* Player exclusivo da TV ao vivo: controles sem avanço ou velocidade */
+.live-stage .inline-player{position:relative;width:100%;max-width:none;aspect-ratio:16/9;flex:0 0 auto;overflow:hidden;border:1px solid #e8b6c8;border-radius:12px;background:#080609;box-shadow:0 8px 24px #71364b18}
+.live-stage .inline-player video{display:block;width:100%;height:100%;min-height:0;object-fit:contain;background:#080609}
+.live-stage .inline-player .player-top{display:none}
+.live-player-controls{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:9px;padding:7px 12px;border:1px solid #ffffff30;border-radius:999px;background:#21151dc9;backdrop-filter:blur(12px);box-shadow:0 4px 18px #0004}
+.live-player-controls button{width:34px;height:32px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:transparent;color:#fff;font-size:17px;line-height:1;cursor:pointer;transition:background .18s ease,color .18s ease}
+.live-player-controls button:hover{background:#ffffff20;color:#a63b60}
+.live-control-separator{width:1px;height:19px;background:#ffffff35;display:block}
+.live-stage .inline-player .player-error{bottom:54px}
+@media(max-width:700px){.live-player-controls{bottom:8px;gap:6px;padding:5px 9px}.live-player-controls button{width:30px;height:29px;font-size:15px}}
