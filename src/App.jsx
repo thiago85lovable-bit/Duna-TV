@@ -247,7 +247,6 @@ export default function App() {
           <section className="live-stage">
             {player ? (
               <>
-                <VideoPlayer inline mini source={player.url} title={player.title} onClose={() => setPlayer(null)} />
                 <section className="epg-panel">
                   <h2 className="epg-channel-title">{player.title}</h2>
                   <div className="epg-title">PROGRAMAÇÃO</div>
@@ -298,7 +297,6 @@ export default function App() {
             )}
           </section>
           <section className="catalog-stage">
-            {player && <VideoPlayer mini source={player.url} title={player.title} onClose={() => setPlayer(null)} />}
             {selected ? (
               <div className="selected-details">
                 <div className="selected-poster">{imageOf(selected) ? <img src={imageOf(selected)} /> : <div className="poster-placeholder">DUNA</div>}</div>
@@ -312,6 +310,7 @@ export default function App() {
           </section>
         </section>
       )}
+      {player && <VideoPlayer mini source={player.url} title={player.title} onClose={() => setPlayer(null)} />}
     </main>
   </div>
 }
