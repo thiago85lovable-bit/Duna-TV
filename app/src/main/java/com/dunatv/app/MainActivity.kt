@@ -283,6 +283,8 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     var mostrarLista by remember { mutableStateOf(false) }
     var consultaPesquisa by remember { mutableStateOf("") }
     var resultadosPesquisa by remember { mutableStateOf(emptyList<Pair<String, Conteudo>>()) }
+    var filtradosPesquisa by remember { mutableStateOf(emptyList<Pair<String, Conteudo>>()) }
+    var requisicaoFiltroPesquisa by remember { mutableIntStateOf(0) }
     var pesquisando by remember { mutableStateOf(false) }
     var canalAtual by remember { mutableStateOf<Conteudo?>(null) }
     var epg by remember { mutableStateOf(emptyList<ProgramaEpg>()) }
@@ -318,16 +320,53 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     }
 
     LaunchedEffect(aba == "PESQUISA") {
-        if (aba == "PESQUISA" && resultadosPesquisa.isEmpty()) {
+        if (aba == "PESQUISA" && resultadosPesquisa.isEmpty() && !pesquisando) {
             pesquisando = true
-            thread {
-                val encontrados = mutableListOf<Pair<String, Conteudo>>()
-                listOf("TV AO VIVO" to "get_live_streams", "FILMES" to "get_vod_streams", "SÉRIES" to "get_series").forEach { (modulo, acao) ->
-                    try {
-                        lerConteudos(JSONArray(chamadaXtream(usuario, senha, acao)), modulo).forEach { encontrados.add(modulo to it) }
-                    } catch (_: Exception) { }
+            thread(name = "duna-search-load") {
+                val encontrados = java.util.Collections.synchronizedList(mutableListOf<Pair<String, Conteudo>>())
+                val tarefas = listOf(
+                    "TV AO VIVO" to "get_live_streams",
+                    "FILMES" to "get_vod_streams",
+                    "SÉRIES" to "get_series"
+                ).map { (modulo, acao) ->
+                    java.util.concurrent.CompletableFuture.runAsync {
+                        try {
+                            lerConteudos(JSONArray(chamadaXtream(usuario, senha, acao)), modulo)
+                                .forEach { encontrados.add(modulo to it) }
+                        } catch (_: Exception) { }
+                    }
                 }
-                contexto.mainExecutor.execute { resultadosPesquisa = encontrados; pesquisando = false }
+                tarefas.forEach { try { it.get() } catch (_: Exception) { } }
+                contexto.mainExecutor.execute {
+                    resultadosPesquisa = encontrados.toList()
+                    pesquisando = false
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(consultaPesquisa, resultadosPesquisa) {
+        val termo = normalizarBusca(consultaPesquisa.trim())
+        val id = ++requisicaoFiltroPesquisa
+        if (termo.isBlank()) {
+            filtradosPesquisa = emptyList()
+        } else {
+            val base = resultadosPesquisa
+            thread(name = "duna-search-filter") {
+                val filtrados = base.asSequence()
+                    .filter { normalizarBusca(it.second.nome).contains(termo) }
+                    .sortedWith(compareBy<Pair<String, Conteudo>> {
+                        val nome = normalizarBusca(it.second.nome)
+                        when {
+                            nome == termo -> 0
+                            nome.startsWith(termo) -> 1
+                            else -> 2
+                        }
+                    }.thenBy { it.second.nome })
+                    .toList()
+                contexto.mainExecutor.execute {
+                    if (id == requisicaoFiltroPesquisa) filtradosPesquisa = filtrados
+                }
             }
         }
     }
@@ -476,7 +515,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         .clickable {
                             if (nome != aba) pararReproducao()
                             aba = nome
-                            if (nome == "PESQUISA") { consultaPesquisa = ""; resultadosPesquisa = emptyList(); pesquisando = false }
+                            if (nome == "PESQUISA") { consultaPesquisa = ""; filtradosPesquisa = emptyList() }
                             categoriaSelecionada = "all"
                             destaque = null
                             canalAtual = null
@@ -512,17 +551,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     )
                     Spacer(Modifier.height(10.dp))
                     val termo = consultaPesquisa.trim()
-                    val termoNormalizado = normalizarBusca(termo)
-                    val filtrados = if (termoNormalizado.isBlank()) emptyList() else resultadosPesquisa
-                        .filter { normalizarBusca(it.second.nome).contains(termoNormalizado) }
-                        .sortedWith(compareBy<Pair<String, Conteudo>> {
-                            val nome = normalizarBusca(it.second.nome)
-                            when {
-                                nome == termoNormalizado -> 0
-                                nome.startsWith(termoNormalizado) -> 1
-                                else -> 2
-                            }
-                        }.thenBy { it.second.nome })
+                    val filtrados = filtradosPesquisa
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(if (termo.isBlank()) "BUSQUE EM TODO O CATÁLOGO" else "${filtrados.size} RESULTADOS",
                             color = Dourado, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -901,9 +930,10 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         )
                         TextButton(
                             onClick = { itemSelecionado = null },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            modifier = Modifier.width(42.dp).height(38.dp),
+                            contentPadding = PaddingValues(0.dp)
                         ) {
-                            Text("←  VOLTAR", color = Dourado, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("←", color = Dourado, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                         }
                     }
 
