@@ -418,7 +418,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     LaunchedEffect(aba, categoriaSelecionada) {
         val abaSolicitada = aba
         val categoriaSolicitada = categoriaSelecionada
-        if (abaSolicitada == "INÍCIO") {
+        if (abaSolicitada == "INÍCIO" || abaSolicitada == "FAVORITOS") {
             categorias = emptyList()
             conteudos = emptyList()
             carregando = false
