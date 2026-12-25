@@ -1012,9 +1012,9 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     }
                     if (mostrarEpisodiosPlayer) {
                         Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(300.dp)
-                            .background(Color(0xF2FDF1F5), RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)).padding(12.dp)) {
+                            .background(Color(0xB83A2029), RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)).padding(12.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("EPISÓDIOS", color = Dourado, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                Text("EPISÓDIOS", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                 TextButton(onClick = { mostrarEpisodiosPlayer = false }, contentPadding = PaddingValues(4.dp)) {
                                     Text("✕", color = Color(0xFF3A2029), fontSize = 16.sp)
                                 }
@@ -1022,7 +1022,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             Spacer(Modifier.height(10.dp))
                             Box {
                                 OutlinedButton(onClick = { menuTemporadasAberto = true }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("$temporadaAtiva  ▾", color = Color(0xFF3A2029), fontSize = 12.sp)
+                                    Text("$temporadaAtiva  ▾", color = Color.White, fontSize = 12.sp)
                                 }
                                 DropdownMenu(expanded = menuTemporadasAberto, onDismissRequest = { menuTemporadasAberto = false }) {
                                     episodios.map { it.temporada }.distinct().forEach { temporada ->
@@ -1033,17 +1033,17 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                 }
                             }
                             Spacer(Modifier.height(10.dp))
-                            Text("Escolha um episódio", color = Color(0xFF3A2029), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Escolha um episódio", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(6.dp))
                             androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(episodios.filter { it.temporada == temporadaAtiva }) { ep ->
-                                    Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(8.dp)).clickable {
+                                    Row(Modifier.fillMaxWidth().background(Color(0x553A2029), RoundedCornerShape(8.dp)).clickable {
                                         reproducao = "${ep.temporada} • ${ep.nome}" to "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
                                         mostrarEpisodiosPlayer = false
                                     }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("▶", color = Dourado, fontSize = 14.sp)
                                         Spacer(Modifier.width(8.dp))
-                                        Text(ep.nome, color = Color(0xFF3A2029), fontSize = 11.sp, maxLines = 2)
+                                        Text(ep.nome, color = Color.White, fontSize = 11.sp, maxLines = 2)
                                     }
                                 }
                             }
@@ -1418,7 +1418,7 @@ private fun PlayerDuna(
     var falha by remember { mutableStateOf("") }
     var posicao by remember { mutableLongStateOf(0L) }
     var duracao by remember { mutableLongStateOf(0L) }
-    var velocidade2x by remember { mutableStateOf(false) }
+    var velocidadeAtual by remember { mutableFloatStateOf(1f) }
     var legendasAtivas by remember { mutableStateOf(false) }
 
     DisposableEffect(player) {
@@ -1460,8 +1460,13 @@ private fun PlayerDuna(
         AspectRatioFrameLayout.RESIZE_MODE_ZOOM to "ZOOM"
     )
     fun alternarVelocidade() {
-        velocidade2x = !velocidade2x
-        player.setPlaybackSpeed(if (velocidade2x) 2f else 1f)
+        velocidadeAtual = when (velocidadeAtual) {
+            1f -> 2f
+            2f -> 4f
+            4f -> 8f
+            else -> 1f
+        }
+        player.setPlaybackSpeed(velocidadeAtual)
         controlesVisiveis = true
     }
     fun alternarLegendas() {
@@ -1567,14 +1572,14 @@ private fun PlayerDuna(
 
                 Column(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .background(Color(0xD9100E12)).padding(horizontal = 26.dp, vertical = 8.dp)
+                        .background(Color.Transparent).padding(horizontal = 26.dp, vertical = 5.dp)
                 ) {
                     if (duracao > 0L) {
                         Slider(
                             value = posicao.coerceIn(0L, duracao).toFloat(),
                             onValueChange = { player.seekTo(it.toLong()) },
                             valueRange = 0f..duracao.toFloat(),
-                            modifier = Modifier.fillMaxWidth().height(17.dp),
+                            modifier = Modifier.fillMaxWidth().height(10.dp),
                             colors = SliderDefaults.colors(
                                 thumbColor = Dourado,
                                 activeTrackColor = Dourado,
@@ -1593,7 +1598,7 @@ private fun PlayerDuna(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         TextButton(onClick = { alternarVelocidade() }) {
-                            Text(if (velocidade2x) "2.0x ✓" else "2x", color = if (velocidade2x) Dourado else Color.White, fontSize = 13.sp)
+                            Text("${velocidadeAtual.toInt()}x", color = if (velocidadeAtual > 1f) Dourado else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                         TextButton(onClick = { alternarFormato() }) {
                             Text("▣ ${formatos.first { it.first == modoImagem }.second}", color = Color.White, fontSize = 12.sp)
