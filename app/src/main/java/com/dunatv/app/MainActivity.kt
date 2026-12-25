@@ -301,6 +301,8 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     var erroEpisodios by remember { mutableStateOf("") }
     var temporadaAtiva by remember { mutableStateOf("") }
     var mostrarEpisodiosPlayer by remember { mutableStateOf(false) }
+    var mostrarCanaisPlayer by remember { mutableStateOf(false) }
+    var menuCategoriasPlayer by remember { mutableStateOf(false) }
     var menuTemporadasAberto by remember { mutableStateOf(false) }
     var descricaoDetalhe by remember { mutableStateOf("") }
     var generoDetalhe by remember { mutableStateOf("") }
@@ -1061,6 +1063,55 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     onTelaCheia = { pararReproducao() },
                     onFechar = { pararReproducao() }
                 )
+                if (aba == "TV AO VIVO") {
+                    Box(Modifier.align(Alignment.TopEnd).padding(14.dp)) {
+                        Button(onClick = { mostrarCanaisPlayer = !mostrarCanaisPlayer }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xDD3A2029))) {
+                            Text(if (mostrarCanaisPlayer) "✕ FECHAR LISTA" else "☰ CANAIS", color = Color.White, fontSize = 11.sp)
+                        }
+                    }
+                    if (mostrarCanaisPlayer) {
+                        Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(300.dp)
+                            .background(Color(0xE63A2029), RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)).padding(12.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("CANAIS", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { mostrarCanaisPlayer = false }) { Text("✕", color = Color.White) }
+                            }
+                            Box {
+                                OutlinedButton(onClick = { menuCategoriasPlayer = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("▾  ${nomeCategoriaAtual}", color = Color.White, fontSize = 12.sp)
+                                }
+                                DropdownMenu(expanded = menuCategoriasPlayer, onDismissRequest = { menuCategoriasPlayer = false }) {
+                                    DropdownMenuItem(text = { Text("Todos") }, onClick = { categoriaSelecionada = "all"; menuCategoriasPlayer = false })
+                                    categorias.forEach { cat ->
+                                        DropdownMenuItem(text = { Text(cat.nome) }, onClick = { categoriaSelecionada = cat.id; menuCategoriasPlayer = false })
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                items(conteudos, key = { it.id }) { canal ->
+                                    Row(Modifier.fillMaxWidth()
+                                        .background(if (canalAtual?.id == canal.id) Color(0x66F4AEC3) else Color.Transparent, RoundedCornerShape(6.dp))
+                                        .clickable {
+                                            canalAtual = canal
+                                            reproducao = canal.nome to "$SERVIDOR/live/${enc(usuario)}/${enc(senha)}/${canal.id}.ts"
+                                            mostrarCanaisPlayer = false
+                                            epg = emptyList()
+                                            carregandoEpg = true
+                                            thread {
+                                                val lista = try { carregarEpgXmltv(usuario, senha, canal.epgChannelId, canal.id) } catch (_: Exception) { emptyList() }
+                                                contexto.mainExecutor.execute { if (canalAtual?.id == canal.id) { epg = lista; carregandoEpg = false } }
+                                            }
+                                        }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("▶", color = Dourado, fontSize = 11.sp)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(canal.nome, color = Color.White, fontSize = 11.sp, maxLines = 2)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 if (aba == "SÉRIES" && serieSelecionada != null && episodios.isNotEmpty()) {
                     Box(Modifier.align(Alignment.TopEnd).padding(14.dp)) {
                         Button(onClick = { mostrarEpisodiosPlayer = !mostrarEpisodiosPlayer },
