@@ -317,6 +317,8 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     }
 
     fun abrirConteudo(item: Conteudo) {
+        // Entrar nos detalhes de qualquer filme/série encerra o conteúdo anterior imediatamente.
+        pararReproducao()
         itemSelecionado = item
         descricaoDetalhe = ""
         generoDetalhe = ""
