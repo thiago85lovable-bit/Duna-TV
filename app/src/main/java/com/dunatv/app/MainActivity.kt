@@ -1,6 +1,11 @@
 package com.dunatv.app
 
 import android.os.Bundle
+import android.app.DownloadManager
+import android.net.Uri
+import android.os.Environment
+import java.io.File
+import java.util.UUID
 import android.view.View
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -66,6 +71,7 @@ private val LoginAccent = Color(0xFFFF2E9D)
 data class Categoria(val id: String, val nome: String)
 data class Conteudo(val id: String, val nome: String, val imagem: String, val extensao: String = "", val epgChannelId: String = "")
 data class Favorito(val modulo: String, val conteudo: Conteudo)
+data class DownloadOffline(val downloadId: Long, val nome: String, val caminho: String, val url: String)
 data class Episodio(val id: String, val nome: String, val temporada: String, val extensao: String)
 data class ProgramaEpg(val titulo: String, val inicio: String, val fim: String, val descricao: String)
 
@@ -325,6 +331,48 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                 } catch (_: Exception) { }
             }
         }
+    }
+    val gerenciadorDownloads = remember(contexto) { contexto.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as DownloadManager }
+    val preferenciasDownloads = remember(contexto) { contexto.getSharedPreferences("duna_downloads", android.content.Context.MODE_PRIVATE) }
+    var downloads by remember(contexto) {
+        mutableStateOf(run {
+            val lista = mutableListOf<DownloadOffline>()
+            try {
+                val json = JSONArray(preferenciasDownloads.getString("lista", "[]") ?: "[]")
+                for (i in 0 until json.length()) {
+                    val obj = json.optJSONObject(i) ?: continue
+                    lista.add(DownloadOffline(obj.optLong("id"), obj.optString("nome"), obj.optString("caminho"), obj.optString("url")))
+                }
+            } catch (_: Exception) { }
+            lista
+        })
+    }
+    fun salvarDownloads(lista: List<DownloadOffline>) {
+        val json = JSONArray()
+        lista.forEach { json.put(JSONObject().put("id", it.downloadId).put("nome", it.nome).put("caminho", it.caminho).put("url", it.url)) }
+        preferenciasDownloads.edit().putString("lista", json.toString()).apply()
+    }
+    fun iniciarDownload(url: String, nome: String) {
+        try {
+            val nomeArquivo = nome.replace(Regex("[^A-Za-z0-9._-]"), "_").take(70).ifBlank { "DunaTV" } + "_" + UUID.randomUUID().toString().take(8) + "." + (url.substringAfterLast('.').substringBefore('?').takeIf { it.length in 2..5 } ?: "mp4")
+            val destino = File(contexto.getExternalFilesDir(Environment.DIRECTORY_MOVIES), nomeArquivo)
+            val pedido = DownloadManager.Request(Uri.parse(url))
+                .setTitle(nome)
+                .setDescription("Download para assistir offline no Duna TV")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(false)
+                .setDestinationInExternalFilesDir(contexto, Environment.DIRECTORY_MOVIES, nomeArquivo)
+            val id = gerenciadorDownloads.enqueue(pedido)
+            downloads = downloads + DownloadOffline(id, nome, destino.absolutePath, url)
+            salvarDownloads(downloads)
+        } catch (_: Exception) { }
+    }
+    fun excluirDownload(item: DownloadOffline) {
+        try { gerenciadorDownloads.remove(item.downloadId) } catch (_: Exception) { }
+        try { File(item.caminho).delete() } catch (_: Exception) { }
+        downloads = downloads.filterNot { it.downloadId == item.downloadId }
+        salvarDownloads(downloads)
     }
     val preferenciasFavoritos = remember(contexto) { contexto.getSharedPreferences("duna_favoritos", android.content.Context.MODE_PRIVATE) }
     var favoritos by remember(contexto) {
@@ -597,7 +645,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             Column(Modifier.width(58.dp).fillMaxHeight().background(Color(0xFFF9E1E9)).padding(vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("D", color = Dourado, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                listOf("PESQUISA", "TV AO VIVO", "FILMES", "SÉRIES", "FAVORITOS").forEach { nome ->
+                listOf("PESQUISA", "TV AO VIVO", "FILMES", "SÉRIES", "FAVORITOS", "DOWNLOADS").forEach { nome ->
                     val ativo = aba == nome
                     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)
                         .background(if (ativo) Color(0xFFF4AEC3) else Color.Transparent, RoundedCornerShape(5.dp))
@@ -616,14 +664,66 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             mostrarLista = false
                         }
                         .padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(when (nome) { "PESQUISA" -> "⌕"; "TV AO VIVO" -> "▣"; "FILMES" -> "▤"; "SÉRIES" -> "▥"; else -> "♥" },
+                        Text(when (nome) { "PESQUISA" -> "⌕"; "TV AO VIVO" -> "▣"; "FILMES" -> "▤"; "SÉRIES" -> "▥"; "FAVORITOS" -> "♥"; else -> "↓" },
                             color = if (ativo) Color(0xFF3A2029) else Color(0xFF8A6672), fontSize = 17.sp)
-                        Text(when (nome) { "PESQUISA" -> "Buscar"; "TV AO VIVO" -> "Ao vivo"; "FILMES" -> "Filmes"; "SÉRIES" -> "Séries"; else -> "Favoritos" },
+                        Text(when (nome) { "PESQUISA" -> "Buscar"; "TV AO VIVO" -> "Ao vivo"; "FILMES" -> "Filmes"; "SÉRIES" -> "Séries"; "FAVORITOS" -> "Favoritos"; else -> "Downloads" },
                             color = if (ativo) Color(0xFF3A2029) else Color(0xFF8A6672), fontSize = 8.sp, maxLines = 1)
                     }
                 }
             }
-            if (aba == "FAVORITOS") {
+            if (aba == "DOWNLOADS") {
+                Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFFFDF1F5)).padding(18.dp)) {
+                    Text("MEUS DOWNLOADS", color = Color(0xFF3A2029), fontSize = 19.sp, fontWeight = FontWeight.Black)
+                    Text("${downloads.size} arquivos registrados neste aparelho", color = Color(0xFF8A6672), fontSize = 11.sp)
+                    Spacer(Modifier.height(12.dp))
+                    if (downloads.isEmpty()) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Seus filmes e episódios baixados aparecerão aqui.", color = Color(0xFF8A6672), fontSize = 13.sp)
+                        }
+                    } else {
+                        androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(downloads, key = { it.downloadId }) { item ->
+                                val cursor = try { gerenciadorDownloads.query(DownloadManager.Query().setFilterById(item.downloadId)) } catch (_: Exception) { null }
+                                var statusTexto = "Na fila"
+                                var progresso = 0
+                                var concluido = false
+                                try {
+                                    if (cursor != null && cursor.moveToFirst()) {
+                                        when (cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
+                                            DownloadManager.STATUS_SUCCESSFUL -> { statusTexto = if (File(item.caminho).exists()) "Disponível offline" else "Arquivo não encontrado"; concluido = File(item.caminho).exists(); progresso = 100 }
+                                            DownloadManager.STATUS_FAILED -> statusTexto = "Falha no download"
+                                            DownloadManager.STATUS_RUNNING -> {
+                                                val baixado = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                                                val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                                                progresso = if (total > 0) (baixado * 100 / total).toInt() else 0
+                                                statusTexto = "Baixando • $progresso%"
+                                            }
+                                            DownloadManager.STATUS_PAUSED -> statusTexto = "Pausado"
+                                        }
+                                    } else if (File(item.caminho).exists()) { statusTexto = "Disponível offline"; concluido = true; progresso = 100 }
+                                    else statusTexto = "Download indisponível"
+                                } catch (_: Exception) { statusTexto = "Verificando download" }
+                                finally { cursor?.close() }
+                                Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(9.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f).clickable(enabled = concluido) {
+                                        reproducao = item.nome to Uri.fromFile(File(item.caminho)).toString()
+                                        telaCheiaAtiva = true
+                                    }) {
+                                        Text(item.nome, color = Color(0xFF3A2029), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                        Text(statusTexto, color = if (concluido) Dourado else Color(0xFF8A6672), fontSize = 10.sp)
+                                        if (!concluido && progresso > 0) LinearProgressIndicator(progress = progresso / 100f, modifier = Modifier.fillMaxWidth().padding(top = 5.dp), color = Dourado)
+                                    }
+                                    TextButton(onClick = { excluirDownload(item) }) { Text("Excluir", color = Color(0xFFA63B60), fontSize = 10.sp) }
+                                    if (concluido) TextButton(onClick = {
+                                        reproducao = item.nome to Uri.fromFile(File(item.caminho)).toString()
+                                        telaCheiaAtiva = true
+                                    }) { Text("▶", color = Dourado) }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (aba == "FAVORITOS") {
                 Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFFFDF1F5)).padding(18.dp)) {
                     Text("MEUS FAVORITOS", color = Color(0xFF3A2029), fontSize = 19.sp, fontWeight = FontWeight.Black)
                     Text("${favoritos.size} itens salvos neste aparelho", color = Color(0xFF8A6672), fontSize = 11.sp)
@@ -1147,6 +1247,18 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         ) {
                             Text(if (favoritoDetalhe) "♥ Favorito" else "♡ Favoritar", fontSize = 11.sp)
                         }
+                        if (moduloDetalhe == "FILMES") {
+                            OutlinedButton(
+                                onClick = {
+                                    val ext = item.extensao.ifBlank { "mp4" }
+                                    iniciarDownload("$SERVIDOR/movie/${enc(usuario)}/${enc(senha)}/${item.id}.$ext", item.nome)
+                                },
+                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 0.dp),
+                                modifier = Modifier.height(34.dp),
+                                shape = RoundedCornerShape(18.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Dourado)
+                            ) { Text("↓ Download", fontSize = 11.sp) }
+                        }
                     }
 
                     if (moduloDetalhe == "SÉRIES") {
@@ -1238,6 +1350,12 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                                 maxLines = 1
                                             )
                                             Text("Episódio ${ep.id}", color = Color(0xFF8A6672), fontSize = 9.sp)
+                                        }
+                                        TextButton(onClick = {
+                                            val url = "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
+                                            iniciarDownload(url, "${serieSelecionada?.nome ?: "Série"} - ${ep.temporada} - ${ep.nome}")
+                                        }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) {
+                                            Text("↓", color = Dourado, fontSize = 16.sp)
                                         }
                                         Text("▶", color = Dourado, fontSize = 12.sp)
                                     }
