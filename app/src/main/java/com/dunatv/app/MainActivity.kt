@@ -1070,6 +1070,7 @@ private fun PlayerDuna(
     var tocando by remember { mutableStateOf(player.isPlaying) }
     var modoImagem by remember { mutableIntStateOf(if (telaCheia) AspectRatioFrameLayout.RESIZE_MODE_FILL else AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var controlesVisiveis by remember { mutableStateOf(false) }
+    var tituloVisivel by remember { mutableStateOf(true) }
     var falha by remember { mutableStateOf("") }
     var posicao by remember { mutableLongStateOf(0L) }
     var duracao by remember { mutableLongStateOf(0L) }
@@ -1079,11 +1080,26 @@ private fun PlayerDuna(
             override fun onIsPlayingChanged(isPlaying: Boolean) { tocando = isPlaying }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 falha = error.errorCodeName
+                tocando = false
             }
         }
         player.addListener(listener)
         onDispose {
             player.removeListener(listener)
+        }
+    }
+
+    LaunchedEffect(tituloVisivel, telaCheia) {
+        if (tituloVisivel) {
+            kotlinx.coroutines.delay(3000)
+            tituloVisivel = false
+        }
+    }
+
+    LaunchedEffect(falha) {
+        if (falha.isNotBlank()) {
+            kotlinx.coroutines.delay(3500)
+            falha = ""
         }
     }
 
@@ -1161,7 +1177,7 @@ private fun PlayerDuna(
             }
         }
         Box(Modifier.fillMaxSize().background(Color.Black).clickable {
-            controlesVisiveis = !controlesVisiveis
+            if (tituloVisivel) tituloVisivel = false else controlesVisiveis = !controlesVisiveis
         }) {
             AndroidView(
                 factory = { ctx -> PlayerView(ctx).apply {
@@ -1175,6 +1191,17 @@ private fun PlayerDuna(
                 update = { it.player = player; it.resizeMode = modoImagem },
                 modifier = Modifier.fillMaxSize()
             )
+            if (tituloVisivel) {
+                Row(
+                    Modifier.align(Alignment.TopStart).fillMaxWidth()
+                        .background(Color(0xB8000000)).padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(7.dp).background(if (tocando) Color(0xFFA63B60) else Dourado, RoundedCornerShape(50)))
+                    Spacer(Modifier.width(9.dp))
+                    Text(titulo, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
             if (falha.isNotBlank()) {
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Não foi possível reproduzir", color = Color.White)
@@ -1244,22 +1271,10 @@ private fun PlayerDuna(
         return
     }
 
-    Column(modifier.background(Color(0xFFF9E1E9), RoundedCornerShape(10.dp)).padding(7.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(7.dp).background(if (tocando) Color(0xFFA63B60) else Dourado, RoundedCornerShape(50)))
-            Spacer(Modifier.width(7.dp))
-            Text(titulo, color = Color.White, fontSize = if (telaCheia) 16.sp else 10.sp,
-                fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
-            if (telaCheia && onFechar != null) {
-                TextButton(onClick = onFechar) { Text("FECHAR", color = Dourado) }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Box(
-            Modifier.fillMaxWidth().then(if (telaCheia) Modifier.weight(1f) else Modifier.aspectRatio(2f / 1f))
-                .background(Color.Black, RoundedCornerShape(6.dp))
-                .clickable { if (!telaCheia) onTelaCheia() }
-        ) {
+    Box(
+        modifier.background(Color.Black)
+            .then(if (!telaCheia) Modifier.clickable { onTelaCheia() } else Modifier)
+    ) {
             AndroidView(
                 factory = { ctx -> PlayerView(ctx).apply {
                     this.player = player
@@ -1267,10 +1282,22 @@ private fun PlayerDuna(
                     resizeMode = modoImagem
                     setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
+                    setKeepContentOnPlayerReset(true)
                 } },
                 update = { it.player = player; it.resizeMode = modoImagem },
                 modifier = Modifier.fillMaxSize()
             )
+            if (!telaCheia && tituloVisivel) {
+                Row(
+                    Modifier.align(Alignment.TopStart).fillMaxWidth()
+                        .background(Color(0xB8000000)).padding(horizontal = 9.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(6.dp).background(if (tocando) Color(0xFFA63B60) else Dourado, RoundedCornerShape(50)))
+                    Spacer(Modifier.width(7.dp))
+                    Text(titulo, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
             if (!telaCheia && controlesVisiveis) {
                 Row(
                     Modifier.align(Alignment.TopEnd).padding(5.dp)
