@@ -1186,7 +1186,7 @@ private fun PlayerDuna(
                     resizeMode = modoImagem
                     setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
-                    setKeepContentOnPlayerReset(true)
+                    setKeepContentOnPlayerReset(false)
                 } },
                 update = { it.player = player; it.resizeMode = modoImagem },
                 modifier = Modifier.fillMaxSize()
@@ -1362,54 +1362,7 @@ private fun PlayerDuna(
                 }
             }
         }
-        Spacer(Modifier.height(5.dp))
-        if (telaCheia) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            TextButton(onClick = {
-                if (player.isPlaying) player.pause() else { falha = ""; player.play() }
-                tocando = player.isPlaying
-            }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                Text(if (tocando) "Ⅱ PAUSAR" else "▶ PLAY", color = Dourado, fontSize = if (telaCheia) 13.sp else 9.sp)
-            }
-            TextButton(onClick = {
-                val idx = formatos.indexOfFirst { it.first == modoImagem }
-                modoImagem = formatos[(idx + 1) % formatos.size].first
-            }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                Text(formatos.first { it.first == modoImagem }.second, color = Color.White, fontSize = if (telaCheia) 12.sp else 8.sp)
-            }
-            TextButton(onClick = onTelaCheia, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                Text("VOLTAR", color = Dourado, fontSize = 12.sp)
-            }
-        }
-        }
-        if (telaCheia) {
-            if (duracao > 0L) {
-                Slider(
-                    value = posicao.coerceAtMost(duracao).toFloat(),
-                    onValueChange = { player.seekTo(it.toLong()) },
-                    valueRange = 0f..duracao.toFloat(),
-                    colors = SliderDefaults.colors(thumbColor = Dourado, activeTrackColor = Dourado)
-                )
-            } else {
-                Text("TRANSMISSÃO AO VIVO", color = Dourado, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("VOLUME", color = Color(0xFF8A6672), fontSize = 10.sp)
-                var volume by remember(player) { mutableFloatStateOf(player.volume) }
-                Slider(
-                    value = volume,
-                    onValueChange = { volume = it; player.volume = it },
-                    modifier = Modifier.weight(1f),
-                    colors = SliderDefaults.colors(thumbColor = Dourado, activeTrackColor = Dourado)
-                )
-                Text("${(volume * 100).toInt()}%", color = Color.White, fontSize = 10.sp)
-            }
-        }
-    }
+
 }
 
 private fun carregarEpgXmltv(
