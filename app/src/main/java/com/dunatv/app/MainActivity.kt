@@ -370,6 +370,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     }
     val progressoDownloads = remember { androidx.compose.runtime.mutableStateMapOf<Long, ProgressoDownload>() }
     val amostrasDownloads = remember { mutableMapOf<Long, Pair<Long, Long>>() }
+    val velocidadesEstaveis = remember { mutableMapOf<Long, Long>() }
     LaunchedEffect(downloads) {
         while (true) {
             downloads.forEach { item ->
@@ -381,7 +382,17 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
                         val agora = System.currentTimeMillis()
                         val anterior = amostrasDownloads[item.downloadId]
-                        val velocidade = if (anterior != null && agora > anterior.second) ((baixado - anterior.first).coerceAtLeast(0L) * 1000L / (agora - anterior.second)) else 0L
+                        val velocidadeNova = if (anterior != null && agora > anterior.second) {
+                            ((baixado - anterior.first).coerceAtLeast(0L) * 1000L / (agora - anterior.second))
+                        } else 0L
+                        val velocidadeAnterior = velocidadesEstaveis[item.downloadId] ?: 0L
+                        val velocidade = when {
+                            velocidadeNova > 0L && velocidadeAnterior > 0L ->
+                                (velocidadeAnterior * 0.70 + velocidadeNova * 0.30).toLong().coerceAtLeast(1L)
+                            velocidadeNova > 0L -> velocidadeNova
+                            else -> velocidadeAnterior
+                        }
+                        if (velocidade > 0L) velocidadesEstaveis[item.downloadId] = velocidade
                         amostrasDownloads[item.downloadId] = baixado to agora
                         progressoDownloads[item.downloadId] = ProgressoDownload(baixado, total, velocidade, status)
                     }
@@ -1720,7 +1731,7 @@ private fun PlayerDuna(
                                 inactiveTrackColor = Color(0xFF75616A)
                             )
                         )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("${posicao / 60000}:${((posicao / 1000) % 60).toString().padStart(2, '0')}", color = Color.White, fontSize = 10.sp)
                             Text("${duracao / 60000}:${((duracao / 1000) % 60).toString().padStart(2, '0')}", color = Color.White, fontSize = 10.sp)
                         }
