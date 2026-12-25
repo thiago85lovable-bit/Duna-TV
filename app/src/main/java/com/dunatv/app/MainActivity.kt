@@ -554,6 +554,8 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     fun pararReproducao() {
         playerCompartilhado.stop()
         playerCompartilhado.clearMediaItems()
+        historicoAtual = null
+        posicaoInicialPendente = 0L
         reproducao = null
         telaCheiaAtiva = false
         mostrarEpisodiosPlayer = false
@@ -623,6 +625,16 @@ private fun TelaCatalogo(usuario: String, senha: String) {
         preferenciasCatalogo.edit().putString("conteudos:$chave", json.toString()).apply()
     }
 
+    LaunchedEffect(aba, categoriaSelecionada, historicoAssistido) {
+        if (aba == "SÉRIES" && categoriaSelecionada == "recentes") {
+            conteudos = historicoAssistido.filter { it.modulo == "SÉRIES" }
+                .distinctBy { it.conteudoId }
+                .sortedByDescending { it.atualizadoEm }
+                .map { Conteudo(it.conteudoId, it.titulo, it.imagem) }
+            carregando = false
+            erro = ""
+        }
+    }
     LaunchedEffect(aba, categoriaSelecionada) {
         val abaSolicitada = aba
         val categoriaSolicitada = categoriaSelecionada
@@ -1455,7 +1467,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA63B60), contentColor = Color.White),
                             shape = RoundedCornerShape(18.dp)
                         ) {
-                            Text(if (aba == "SÉRIES" && historicoAssistido.any { it.modulo == "SÉRIES" && it.conteudoId == item.id }) "▶ Continuar" else "▶ Assistir", fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                            Text(if (historicoAssistido.any { it.modulo == moduloDetalhe && it.conteudoId == item.id }) "▶ Continuar" else "▶ Assistir", fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
                         }
                         OutlinedButton(
                             onClick = { alternarFavorito(item, moduloDetalhe) },
@@ -1618,10 +1630,7 @@ private fun MiniPlayerCanal(
         player = player,
         modifier = modifier,
         telaCheia = false,
-        onTelaCheia = onTelaCheia,
-        onProgress = { pos, dur ->
-            historicoAtual?.let { h -> if (pos > 0L) salvarHistorico(h.copy(posicao = pos, duracao = dur)) }
-        }
+        onTelaCheia = onTelaCheia
     )
 }
 
