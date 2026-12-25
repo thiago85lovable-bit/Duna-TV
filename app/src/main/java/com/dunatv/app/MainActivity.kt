@@ -1205,3 +1205,4 @@ private fun campoCores() = OutlinedTextFieldDefaults.colors(
     unfocusedLabelColor = Color(0xFF8A6672),
     cursorColor = Dourado
 )
+
