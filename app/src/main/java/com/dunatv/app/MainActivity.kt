@@ -54,9 +54,9 @@ import java.net.URLEncoder
 import kotlin.concurrent.thread
 
 private const val SERVIDOR = "http://aston.lat"
-private val Fundo = Color(0xFF090B12)
-private val Painel = Color(0xFF151925)
-private val Dourado = Color(0xFFD6AD62)
+private val Fundo = Color(0xFFFDF1F5)
+private val Painel = Color(0xFFFFFFFF)
+private val Dourado = Color(0xFFA63B60)
 
 data class Categoria(val id: String, val nome: String)
 data class Conteudo(val id: String, val nome: String, val imagem: String, val extensao: String = "")
@@ -117,12 +117,12 @@ fun TelaLogin() {
             ) {
                 Text("DUNA TV", color = Dourado, fontSize = 38.sp, fontWeight = FontWeight.Black, letterSpacing = 7.sp)
                 Spacer(Modifier.height(8.dp))
-                Text("Seu entretenimento em um só lugar.", color = Color.LightGray, fontSize = 15.sp)
+                Text("Seu entretenimento em um só lugar.", color = Color(0xFF8A6672), fontSize = 15.sp)
                 Spacer(Modifier.height(22.dp))
                 Column(Modifier.fillMaxWidth().background(Painel, RoundedCornerShape(20.dp)).padding(24.dp)) {
-                    Text("Entrar", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Text("Entrar", color = Color(0xFF3A2029), fontSize = 26.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
-                    Text("Digite seu usuário e senha para continuar.", color = Color.Gray, fontSize = 14.sp)
+                    Text("Digite seu usuário e senha para continuar.", color = Color(0xFF8A6672), fontSize = 14.sp)
                     Spacer(Modifier.height(20.dp))
                     OutlinedTextField(
                         value = usuario, onValueChange = { usuario = it; mensagem = "" },
@@ -345,14 +345,14 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     }
 
     MaterialTheme {
-        Row(Modifier.fillMaxSize().background(Color(0xFF21191A)).alpha(if (telaCheiaAtiva) 0f else 1f)) {
-            Column(Modifier.width(58.dp).fillMaxHeight().background(Color(0xFF171314)).padding(vertical = 12.dp),
+        Row(Modifier.fillMaxSize().background(Color(0xFFFDF1F5)).alpha(if (telaCheiaAtiva) 0f else 1f)) {
+            Column(Modifier.width(58.dp).fillMaxHeight().background(Color(0xFFF9E1E9)).padding(vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("D", color = Dourado, fontSize = 24.sp, fontWeight = FontWeight.Black)
                 listOf("INÍCIO", "TV AO VIVO", "FILMES", "SÉRIES").forEach { nome ->
                     val ativo = aba == nome
                     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)
-                        .background(if (ativo) Color(0xFFE58A59) else Color.Transparent, RoundedCornerShape(5.dp))
+                        .background(if (ativo) Color(0xFFF4AEC3) else Color.Transparent, RoundedCornerShape(5.dp))
                         .clickable {
                             aba = nome
                             categoriaSelecionada = "all"
@@ -367,24 +367,24 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         }
                         .padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(when (nome) { "INÍCIO" -> "⌂"; "TV AO VIVO" -> "▣"; "FILMES" -> "▤"; else -> "▥" },
-                            color = if (ativo) Color(0xFF241916) else Color.LightGray, fontSize = 17.sp)
+                            color = if (ativo) Color(0xFF3A2029) else Color(0xFF8A6672), fontSize = 17.sp)
                         Text(when (nome) { "INÍCIO" -> "Início"; "TV AO VIVO" -> "Ao vivo"; "FILMES" -> "Filmes"; else -> "Séries" },
-                            color = if (ativo) Color(0xFF241916) else Color.LightGray, fontSize = 8.sp, maxLines = 1)
+                            color = if (ativo) Color(0xFF3A2029) else Color(0xFF8A6672), fontSize = 8.sp, maxLines = 1)
                     }
                 }
             }
             if (aba == "INÍCIO") {
                 Column(Modifier.weight(1f).fillMaxHeight().padding(24.dp), verticalArrangement = Arrangement.Center) {
-                    Text("Bem-vindo à Duna TV", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Text("Escolha uma seção no menu.", color = Color.LightGray, fontSize = 14.sp)
+                    Text("Bem-vindo à Duna TV", color = Color(0xFF3A2029), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Text("Escolha uma seção no menu.", color = Color(0xFF8A6672), fontSize = 14.sp)
                 }
             } else if (aba == "TV AO VIVO") {
-                Column(Modifier.width(larguraCategorias).fillMaxHeight().background(Color(0xFF241C1D)).padding(9.dp)) {
-                    Text("CATEGORIAS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                Column(Modifier.width(larguraCategorias).fillMaxHeight().background(Color(0xFFF9E1E9)).padding(9.dp)) {
+                    Text("CATEGORIAS", color = Color(0xFF3A2029), fontSize = 13.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(start = 5.dp, top = 5.dp, bottom = 9.dp))
                     when {
                         carregando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Dourado, modifier = Modifier.size(22.dp)) }
-                        erro.isNotBlank() -> Text(erro, color = Color.White, fontSize = 11.sp)
+                        erro.isNotBlank() -> Text(erro, color = Color(0xFF3A2029), fontSize = 11.sp)
                         else -> androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             item { CategoriaLinha("Todos", categoriaSelecionada == "all") { categoriaSelecionada = "all" } }
                             items(categorias.size) { i ->
@@ -396,18 +396,18 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         }
                     }
                 }
-                Column(Modifier.weight(0.30f).fillMaxHeight().background(Color(0xFF2A2021)).padding(8.dp)) {
-                    Text(nomeCategoriaAtual.uppercase(), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                Column(Modifier.weight(0.30f).fillMaxHeight().background(Color(0xFFFBE9EF)).padding(8.dp)) {
+                    Text(nomeCategoriaAtual.uppercase(), color = Color(0xFF3A2029), fontSize = 13.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(start = 5.dp, top = 5.dp, bottom = 9.dp))
                     when {
                         carregando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Dourado, modifier = Modifier.size(22.dp)) }
-                        conteudos.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Nenhum canal nesta categoria.", color = Color.LightGray, fontSize = 11.sp) }
+                        conteudos.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Nenhum canal nesta categoria.", color = Color(0xFF8A6672), fontSize = 11.sp) }
                         else -> androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             items(conteudos.size) { index ->
                                 val item = conteudos[index]
                                 val ativo = canalAtual?.id == item.id
                                 Row(Modifier.fillMaxWidth().height(48.dp)
-                                    .background(if (ativo) Color(0xFFE58A59) else Color.Transparent, RoundedCornerShape(4.dp))
+                                    .background(if (ativo) Color(0xFFF4AEC3) else Color.Transparent, RoundedCornerShape(4.dp))
                                     .clickable {
                                         canalAtual = item
                                         reproducao = item.nome to "$SERVIDOR/live/${enc(usuario)}/${enc(senha)}/${item.id}.ts"
@@ -429,14 +429,14 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                     }.padding(horizontal = 5.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                                     SubcomposeAsyncImage(
                                         model = ImageRequest.Builder(contexto).data(item.imagem.takeIf { it.isNotBlank() }).crossfade(true).build(),
-                                        contentDescription = item.nome, modifier = Modifier.size(34.dp).background(Color(0xFF382D2E), RoundedCornerShape(3.dp)),
+                                        contentDescription = item.nome, modifier = Modifier.size(34.dp).background(Color(0xFFF9E1E9), RoundedCornerShape(3.dp)),
                                         contentScale = ContentScale.Fit,
                                         error = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("TV", color = Dourado, fontSize = 10.sp, fontWeight = FontWeight.Bold) } }
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text((index + 1).toString().padStart(3, '0'), color = if (ativo) Color(0xFF281B17) else Color(0xFFB9AEB0), fontSize = 9.sp)
-                                        Text(item.nome, color = if (ativo) Color(0xFF281B17) else Color.White, fontSize = 10.sp,
+                                        Text((index + 1).toString().padStart(3, '0'), color = if (ativo) Color(0xFF3A2029) else Color(0xFF8A6672), fontSize = 9.sp)
+                                        Text(item.nome, color = if (ativo) Color(0xFF3A2029) else Color(0xFF3A2029), fontSize = 10.sp,
                                             maxLines = 2, fontWeight = if (ativo) FontWeight.Bold else FontWeight.Normal)
                                     }
                                 }
@@ -444,13 +444,13 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         }
                     }
                 }
-                Column(Modifier.weight(0.70f).fillMaxHeight().background(Color(0xFF21191A)).padding(horizontal = 6.dp, vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.weight(0.70f).fillMaxHeight().background(Color(0xFFFDF1F5)).padding(horizontal = 6.dp, vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (reproducao != null && !telaCheiaAtiva) {
                         MiniPlayerCanal(reproducao!!.first, playerCompartilhado,
                             modifier = Modifier.fillMaxWidth(0.72f), onTelaCheia = { telaCheiaAtiva = true })
                     } else if (reproducao == null) {
                         Box(Modifier.fillMaxWidth().weight(0.52f).background(Color.Black, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
-                            Text("Escolha um canal", color = Color.LightGray, fontSize = 11.sp)
+                            Text("Escolha um canal", color = Color(0xFF8A6672), fontSize = 11.sp)
                         }
                     }
                     Spacer(Modifier.height(10.dp))
@@ -458,29 +458,29 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     Spacer(Modifier.height(5.dp))
                     TextButton(onClick = { mostrarLista = true }, modifier = Modifier.align(Alignment.End)) { Text("☷ LISTA", color = Dourado, fontSize = 10.sp) }
                     when {
-                        canalAtual == null -> Text("A programação aparecerá aqui.", color = Color.LightGray, fontSize = 10.sp)
+                        canalAtual == null -> Text("A programação aparecerá aqui.", color = Color(0xFF8A6672), fontSize = 10.sp)
                         carregandoEpg -> CircularProgressIndicator(color = Dourado, modifier = Modifier.size(18.dp))
-                        epg.isEmpty() -> Text("Não há informações de programação disponíveis para este canal.", color = Color.LightGray, fontSize = 10.sp)
+                        epg.isEmpty() -> Text("Não há informações de programação disponíveis para este canal.", color = Color(0xFF8A6672), fontSize = 10.sp)
                         else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(0.48f, fill = false), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             items(epg.size) { i ->
                                 val programa = epg[i]
-                                Column(Modifier.fillMaxWidth().background(Color(0xFF302526), RoundedCornerShape(4.dp)).padding(7.dp)) {
+                                Column(Modifier.fillMaxWidth().background(Color(0xFFFFFFFF), RoundedCornerShape(4.dp)).padding(7.dp)) {
                                     Text("${programa.inicio} – ${programa.fim}", color = Dourado, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                    Text(programa.titulo, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                    if (programa.descricao.isNotBlank()) Text(programa.descricao, color = Color.LightGray, fontSize = 9.sp, maxLines = 3)
+                                    Text(programa.titulo, color = Color(0xFF3A2029), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                    if (programa.descricao.isNotBlank()) Text(programa.descricao, color = Color(0xFF8A6672), fontSize = 9.sp, maxLines = 3)
                                 }
                             }
                         }
                     }
                 }
             } else {
-                Column(Modifier.width(larguraCategorias).fillMaxHeight().background(Color(0xFF241C1D)).padding(9.dp)) {
-                    Text("CATEGORIAS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Column(Modifier.width(larguraCategorias).fillMaxHeight().background(Color(0xFFF9E1E9)).padding(9.dp)) {
+                    Text("CATEGORIAS", color = Color(0xFF3A2029), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     when {
                         carregando && categorias.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = Dourado, modifier = Modifier.size(20.dp))
                         }
-                        erro.isNotBlank() && categorias.isEmpty() -> Text(erro, color = Color.LightGray, fontSize = 10.sp)
+                        erro.isNotBlank() && categorias.isEmpty() -> Text(erro, color = Color(0xFF8A6672), fontSize = 10.sp)
                         else -> androidx.compose.foundation.lazy.LazyColumn {
                             item { CategoriaLinha("Todos", categoriaSelecionada == "all") { categoriaSelecionada = "all"; destaque = null } }
                             items(categorias.size) { i ->
@@ -490,11 +490,11 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         }
                     }
                 }
-                Column(Modifier.weight(0.52f).fillMaxHeight().background(Color(0xFF2A2021)).padding(8.dp)) {
-                    Text(nomeCategoriaAtual.uppercase(), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Column(Modifier.weight(0.52f).fillMaxHeight().background(Color(0xFFFBE9EF)).padding(8.dp)) {
+                    Text(nomeCategoriaAtual.uppercase(), color = Color(0xFF3A2029), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     when {
                         carregando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Dourado) }
-                        erro.isNotBlank() -> Text(erro, color = Color.White, fontSize = 11.sp)
+                        erro.isNotBlank() -> Text(erro, color = Color(0xFF3A2029), fontSize = 11.sp)
                         else -> androidx.compose.foundation.lazy.LazyColumn {
                             items(conteudos.size) { i ->
                                 val item = conteudos[i]
@@ -505,16 +505,16 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                         error = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("D", color = Dourado) } }
                                     )
                                     Spacer(Modifier.width(6.dp))
-                                    Text(item.nome, color = Color.White, fontSize = 10.sp, maxLines = 2)
+                                    Text(item.nome, color = Color(0xFF3A2029), fontSize = 10.sp, maxLines = 2)
                                 }
                             }
                         }
                     }
                 }
-                Column(Modifier.weight(0.48f).fillMaxHeight().background(Color(0xFF21191A)).padding(12.dp)) {
+                Column(Modifier.weight(0.48f).fillMaxHeight().background(Color(0xFFFDF1F5)).padding(12.dp)) {
                     reproducao?.let { (tituloReproducao, urlReproducao) ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(tituloReproducao, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                            Text(tituloReproducao, color = Color(0xFF3A2029), fontSize = 13.sp, fontWeight = FontWeight.Bold,
                                 maxLines = 1, modifier = Modifier.weight(1f))
                             TextButton(onClick = { reproducao = null }, contentPadding = PaddingValues(2.dp)) {
                                 Text("FECHAR", color = Dourado, fontSize = 9.sp)
@@ -531,17 +531,17 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     if (item != null) {
                         SubcomposeAsyncImage(
                             model = ImageRequest.Builder(contexto).data(item.imagem.takeIf { it.isNotBlank() }).crossfade(true).build(),
-                            contentDescription = item.nome, modifier = Modifier.fillMaxWidth().weight(0.65f).background(Color(0xFF171314), RoundedCornerShape(5.dp)),
+                            contentDescription = item.nome, modifier = Modifier.fillMaxWidth().weight(0.65f).background(Color(0xFFF9E1E9), RoundedCornerShape(5.dp)),
                             contentScale = ContentScale.Fit,
                             error = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("DUNA TV", color = Dourado) } }
                         )
                         Spacer(Modifier.height(8.dp))
-                        Text(item.nome, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(item.nome, color = Color(0xFF3A2029), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
-                        Button(onClick = { abrirConteudo(item) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE58A59), contentColor = Color.Black)) {
+                        Button(onClick = { abrirConteudo(item) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF4AEC3), contentColor = Color.Black)) {
                             Text(if (aba == "SÉRIES") "VER EPISÓDIOS" else "ASSISTIR")
                         }
-                    } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Selecione um conteúdo.", color = Color.LightGray, fontSize = 11.sp) }
+                    } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Selecione um conteúdo.", color = Color(0xFF8A6672), fontSize = 11.sp) }
                 }
             }
         }
@@ -568,7 +568,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         modifier = Modifier.align(Alignment.Center),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                     ) {
-                        Text("⌃", color = Color.White.copy(alpha = 0.72f), fontSize = 38.sp,
+                        Text("⌃", color = Color(0xFF3A2029).copy(alpha = 0.72f), fontSize = 38.sp,
                             fontWeight = FontWeight.Light)
                     }
                 }
@@ -579,10 +579,10 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     BackHandler(mostrarLista) { mostrarLista = false }
     if (mostrarLista) {
         Dialog(onDismissRequest = { mostrarLista = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.88f).background(Color(0xFF21191A), RoundedCornerShape(12.dp)).padding(12.dp)) {
+            Column(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.88f).background(Color(0xFFFDF1F5), RoundedCornerShape(12.dp)).padding(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (aba == "TV AO VIVO") "CANAIS" else if (aba == "FILMES") "FILMES" else "SÉRIES", color = Dourado, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { mostrarLista = false }) { Text("FECHAR", color = Color.White) }
+                    TextButton(onClick = { mostrarLista = false }) { Text("FECHAR", color = Color(0xFF3A2029)) }
                 }
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     item { CategoriaLinha("Todos", categoriaSelecionada == "all") { categoriaSelecionada = "all" } }
@@ -594,11 +594,11 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                 Spacer(Modifier.height(8.dp))
                 when {
                     carregando -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Dourado) }
-                    erro.isNotBlank() -> Text(erro, color = Color.White, modifier = Modifier.weight(1f))
+                    erro.isNotBlank() -> Text(erro, color = Color(0xFF3A2029), modifier = Modifier.weight(1f))
                     else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         items(conteudos.size) { i ->
                             val item = conteudos[i]
-                            Row(Modifier.fillMaxWidth().background(if ((aba == "TV AO VIVO" && canalAtual?.id == item.id) || (aba != "TV AO VIVO" && destaque?.id == item.id)) Color(0x554F382A) else Color.Transparent, RoundedCornerShape(5.dp)).clickable {
+                            Row(Modifier.fillMaxWidth().background(if ((aba == "TV AO VIVO" && canalAtual?.id == item.id) || (aba != "TV AO VIVO" && destaque?.id == item.id)) Color(0x55F4AEC3) else Color.Transparent, RoundedCornerShape(5.dp)).clickable {
                                 if (aba == "TV AO VIVO") {
                                     canalAtual = item
                                     reproducao = item.nome to "$SERVIDOR/live/${enc(usuario)}/${enc(senha)}/${item.id}.ts"
@@ -617,7 +617,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             }.padding(7.dp), verticalAlignment = Alignment.CenterVertically) {
                                 SubcomposeAsyncImage(model = ImageRequest.Builder(contexto).data(item.imagem.takeIf { it.isNotBlank() }).crossfade(true).build(), contentDescription = item.nome, modifier = Modifier.size(42.dp, 48.dp), contentScale = ContentScale.Fit)
                                 Spacer(Modifier.width(9.dp))
-                                Text(item.nome, color = Color.White, fontSize = 12.sp, maxLines = 2)
+                                Text(item.nome, color = Color(0xFF3A2029), fontSize = 12.sp, maxLines = 2)
                             }
                         }
                     }
@@ -630,12 +630,12 @@ private fun TelaCatalogo(usuario: String, senha: String) {
         AlertDialog(
             onDismissRequest = { itemSelecionado = null },
             containerColor = Painel,
-            title = { Text(item.nome, color = Color.White) },
+            title = { Text(item.nome, color = Color(0xFF3A2029)) },
             text = {
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                     when {
                         carregandoEpisodios -> CircularProgressIndicator(color = Dourado)
-                        erroEpisodios.isNotBlank() -> Text(erroEpisodios, color = Color.LightGray)
+                        erroEpisodios.isNotBlank() -> Text(erroEpisodios, color = Color(0xFF8A6672))
                         else -> episodios.forEach { ep ->
                             TextButton(
                                 onClick = {
@@ -645,7 +645,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("${ep.temporada}  •  ${ep.nome}", color = Color.White)
+                                Text("${ep.temporada}  •  ${ep.nome}", color = Color(0xFF3A2029))
                             }
                         }
                     }
@@ -660,9 +660,9 @@ private fun TelaCatalogo(usuario: String, senha: String) {
 @Composable
 private fun CategoriaLinha(nome: String, selecionada: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)
-        .background(if (selecionada) Color(0xFFE58A59) else Color.Transparent, RoundedCornerShape(4.dp))
+        .background(if (selecionada) Color(0xFFF4AEC3) else Color.Transparent, RoundedCornerShape(4.dp))
         .clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(nome, color = if (selecionada) Color(0xFF281B17) else Color(0xFFE4DCDD), fontSize = 10.sp,
+        Text(nome, color = if (selecionada) Color(0xFF3A2029) else Color(0xFF3A2029), fontSize = 10.sp,
             maxLines = 2, fontWeight = if (selecionada) FontWeight.Bold else FontWeight.Normal)
     }
 }
@@ -849,8 +849,8 @@ private fun PlayerDuna(
             )
             if (falha.isNotBlank()) {
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Não foi possível reproduzir", color = Color.White)
-                    Text(falha, color = Color.LightGray, fontSize = 11.sp)
+                    Text("Não foi possível reproduzir", color = Color(0xFF3A2029))
+                    Text(falha, color = Color(0xFF8A6672), fontSize = 11.sp)
                     TextButton(onClick = { falha = ""; player.prepare(); player.play() }) {
                         Text("TENTAR NOVAMENTE", color = Dourado)
                     }
@@ -866,18 +866,18 @@ private fun PlayerDuna(
                     TextButton(onClick = {
                         if (duracao > 0L) player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L))
                         controlesVisiveis = true
-                    }) { Text("↶ 10", color = Color.White, fontSize = 14.sp) }
+                    }) { Text("↶ 10", color = Color(0xFF3A2029), fontSize = 14.sp) }
                     TextButton(onClick = {
                         if (player.isPlaying) player.pause() else { falha = ""; player.play() }
                         tocando = player.isPlaying
                         controlesVisiveis = true
                     }) {
-                        Text(if (tocando) "Ⅱ" else "▶", color = Color.White, fontSize = 25.sp)
+                        Text(if (tocando) "Ⅱ" else "▶", color = Color(0xFF3A2029), fontSize = 25.sp)
                     }
                     TextButton(onClick = {
                         if (duracao > 0L) player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao))
                         controlesVisiveis = true
-                    }) { Text("10 ↷", color = Color.White, fontSize = 14.sp) }
+                    }) { Text("10 ↷", color = Color(0xFF3A2029), fontSize = 14.sp) }
                 }
                 if (duracao > 0L) {
                     Column(
@@ -894,12 +894,12 @@ private fun PlayerDuna(
                             colors = SliderDefaults.colors(
                                 thumbColor = Dourado,
                                 activeTrackColor = Dourado,
-                                inactiveTrackColor = Color.Gray
+                                inactiveTrackColor = Color(0xFF8A6672)
                             )
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${posicao / 60000}:${((posicao / 1000) % 60).toString().padStart(2, '0')}", color = Color.White, fontSize = 9.sp)
-                            Text("${duracao / 60000}:${((duracao / 1000) % 60).toString().padStart(2, '0')}", color = Color.White, fontSize = 9.sp)
+                            Text("${posicao / 60000}:${((posicao / 1000) % 60).toString().padStart(2, '0')}", color = Color(0xFF3A2029), fontSize = 9.sp)
+                            Text("${duracao / 60000}:${((duracao / 1000) % 60).toString().padStart(2, '0')}", color = Color(0xFF3A2029), fontSize = 9.sp)
                         }
                     }
                 }
@@ -909,18 +909,18 @@ private fun PlayerDuna(
                         .background(Color(0xCC100E12)),
                     contentPadding = PaddingValues(vertical = 2.dp)
                 ) {
-                    Text("VOLTAR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("VOLTAR", color = Color(0xFF3A2029), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
         return
     }
 
-    Column(modifier.background(Color(0xFF111014), RoundedCornerShape(10.dp)).padding(7.dp)) {
+    Column(modifier.background(Color(0xFF3A2029), RoundedCornerShape(10.dp)).padding(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(7.dp).background(if (tocando) Color(0xFF55D68B) else Dourado, RoundedCornerShape(50)))
+            Box(Modifier.size(7.dp).background(if (tocando) Color(0xFFA63B60) else Dourado, RoundedCornerShape(50)))
             Spacer(Modifier.width(7.dp))
-            Text(titulo, color = Color.White, fontSize = if (telaCheia) 16.sp else 10.sp,
+            Text(titulo, color = Color(0xFF3A2029), fontSize = if (telaCheia) 16.sp else 10.sp,
                 fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
             if (telaCheia && onFechar != null) {
                 TextButton(onClick = onFechar) { Text("FECHAR", color = Dourado) }
@@ -928,7 +928,7 @@ private fun PlayerDuna(
         }
         Spacer(Modifier.height(6.dp))
         Box(
-            Modifier.fillMaxWidth().then(if (telaCheia) Modifier.weight(1f) else Modifier.aspectRatio(16f / 10f))
+            Modifier.fillMaxWidth().then(if (telaCheia) Modifier.weight(1f) else Modifier.aspectRatio(2f / 1f))
                 .background(Color.Black, RoundedCornerShape(6.dp))
                 .clickable { if (!telaCheia) onTelaCheia() }
         ) {
@@ -954,7 +954,7 @@ private fun PlayerDuna(
                         }.padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(formatos.first { it.first == modoImagem }.second, color = Color.White, fontSize = 8.sp)
+                    Text(formatos.first { it.first == modoImagem }.second, color = Color(0xFF3A2029), fontSize = 8.sp)
                 }
                 Row(
                     Modifier.align(Alignment.Center).background(Color(0x99000000), RoundedCornerShape(30.dp))
@@ -966,7 +966,7 @@ private fun PlayerDuna(
                         if (duracao > 0L) player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L))
                         controlesVisiveis = true
                     }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
-                        Text("↶ 10", color = Color.White, fontSize = 10.sp)
+                        Text("↶ 10", color = Color(0xFF3A2029), fontSize = 10.sp)
                     }
                     TextButton(onClick = {
                         if (player.isPlaying) player.pause() else { falha = ""; player.play() }
@@ -979,7 +979,7 @@ private fun PlayerDuna(
                         if (duracao > 0L) player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao))
                         controlesVisiveis = true
                     }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
-                        Text("10 ↷", color = Color.White, fontSize = 10.sp)
+                        Text("10 ↷", color = Color(0xFF3A2029), fontSize = 10.sp)
                     }
                 }
                 Column(
@@ -992,14 +992,14 @@ private fun PlayerDuna(
                             onValueChange = { player.seekTo(it.toLong()) },
                             valueRange = 0f..duracao.toFloat(),
                             modifier = Modifier.fillMaxWidth().height(20.dp),
-                            colors = SliderDefaults.colors(thumbColor = Dourado, activeTrackColor = Dourado, inactiveTrackColor = Color.Gray)
+                            colors = SliderDefaults.colors(thumbColor = Dourado, activeTrackColor = Dourado, inactiveTrackColor = Color(0xFF8A6672))
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()) {
                         TextButton(onClick = { mostrarInfo = !mostrarInfo; controlesVisiveis = true },
                             contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
-                            Text("INFO", color = Color.White, fontSize = 8.sp)
+                            Text("INFO", color = Color(0xFF3A2029), fontSize = 8.sp)
                         }
 
                     }
@@ -1007,8 +1007,8 @@ private fun PlayerDuna(
             }
             if (falha.isNotBlank()) {
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Não foi possível reproduzir", color = Color.White, fontSize = 12.sp)
-                    Text(falha, color = Color.LightGray, fontSize = 9.sp)
+                    Text("Não foi possível reproduzir", color = Color(0xFF3A2029), fontSize = 12.sp)
+                    Text(falha, color = Color(0xFF8A6672), fontSize = 9.sp)
                     TextButton(onClick = { falha = ""; player.prepare(); player.play() }) {
                         Text("TENTAR NOVAMENTE", color = Dourado)
                     }
@@ -1021,7 +1021,7 @@ private fun PlayerDuna(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(estado, color = Color.White, fontSize = if (telaCheia) 11.sp else 8.sp, maxLines = 1)
+                    Text(estado, color = Color(0xFF3A2029), fontSize = if (telaCheia) 11.sp else 8.sp, maxLines = 1)
                     Text(resolucao, color = Dourado, fontSize = if (telaCheia) 11.sp else 8.sp)
                 }
             }
@@ -1043,10 +1043,10 @@ private fun PlayerDuna(
                 val idx = formatos.indexOfFirst { it.first == modoImagem }
                 modoImagem = formatos[(idx + 1) % formatos.size].first
             }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                Text(formatos.first { it.first == modoImagem }.second, color = Color.White, fontSize = if (telaCheia) 12.sp else 8.sp)
+                Text(formatos.first { it.first == modoImagem }.second, color = Color(0xFF3A2029), fontSize = if (telaCheia) 12.sp else 8.sp)
             }
             TextButton(onClick = { mostrarInfo = !mostrarInfo }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                Text("INFO", color = Color.White, fontSize = if (telaCheia) 12.sp else 8.sp)
+                Text("INFO", color = Color(0xFF3A2029), fontSize = if (telaCheia) 12.sp else 8.sp)
             }
             TextButton(onClick = onTelaCheia, contentPadding = PaddingValues(horizontal = 4.dp)) {
                 Text("VOLTAR", color = Dourado, fontSize = 12.sp)
@@ -1065,12 +1065,12 @@ private fun PlayerDuna(
                 Text("TRANSMISSÃO AO VIVO", color = Dourado, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Rede: ${formatarVelocidade(velocidadeRede)}", color = Color.LightGray, fontSize = 10.sp)
-                Text("Vídeo: ${formatarVelocidade(taxaBits)}", color = Color.LightGray, fontSize = 10.sp)
-                Text("Recebido: ${formatarBytes(dadosRecebidos)}", color = Color.LightGray, fontSize = 10.sp)
+                Text("Rede: ${formatarVelocidade(velocidadeRede)}", color = Color(0xFF8A6672), fontSize = 10.sp)
+                Text("Vídeo: ${formatarVelocidade(taxaBits)}", color = Color(0xFF8A6672), fontSize = 10.sp)
+                Text("Recebido: ${formatarBytes(dadosRecebidos)}", color = Color(0xFF8A6672), fontSize = 10.sp)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("VOLUME", color = Color.LightGray, fontSize = 10.sp)
+                Text("VOLUME", color = Color(0xFF8A6672), fontSize = 10.sp)
                 var volume by remember(player) { mutableFloatStateOf(player.volume) }
                 Slider(
                     value = volume,
@@ -1078,12 +1078,12 @@ private fun PlayerDuna(
                     modifier = Modifier.weight(1f),
                     colors = SliderDefaults.colors(thumbColor = Dourado, activeTrackColor = Dourado)
                 )
-                Text("${(volume * 100).toInt()}%", color = Color.White, fontSize = 10.sp)
+                Text("${(volume * 100).toInt()}%", color = Color(0xFF3A2029), fontSize = 10.sp)
             }
         } else {
             Text(
                 "Rede ${formatarVelocidade(velocidadeRede)}  •  ${resolucao}  •  ${formatarBytes(dadosRecebidos)} recebidos",
-                color = Color.LightGray, fontSize = 8.sp, maxLines = 1
+                color = Color(0xFF8A6672), fontSize = 8.sp, maxLines = 1
             )
         }
     }
@@ -1209,11 +1209,11 @@ private fun lerConteudos(json: JSONArray, aba: String): List<Conteudo> {
 
 @Composable
 private fun campoCores() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = Color.White,
-    unfocusedTextColor = Color.White,
+    focusedTextColor = Color(0xFF3A2029),
+    unfocusedTextColor = Color(0xFF3A2029),
     focusedBorderColor = Dourado,
     unfocusedBorderColor = Color.DarkGray,
     focusedLabelColor = Dourado,
-    unfocusedLabelColor = Color.Gray,
+    unfocusedLabelColor = Color(0xFF8A6672),
     cursorColor = Dourado
 )
