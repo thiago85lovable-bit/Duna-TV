@@ -76,6 +76,7 @@ data class DownloadOffline(val downloadId: Long, val nome: String, val caminho: 
 data class ProgressoDownload(val baixado: Long, val total: Long, val velocidade: Long, val status: Int)
 data class Episodio(val id: String, val nome: String, val temporada: String, val extensao: String)
 data class ProgramaEpg(val titulo: String, val inicio: String, val fim: String, val descricao: String)
+data class HistoricoAssistido(val conteudoId: String, val titulo: String, val imagem: String, val modulo: String, val episodioId: String, val episodioNome: String, val temporada: String, val url: String, val posicao: Long, val duracao: Long, val atualizadoEm: Long)
 
 class MainActivity : ComponentActivity() {
     var reproduzindoAtivo: Boolean = false
@@ -368,9 +369,31 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             lista
         })
     }
+    val preferenciasHistorico = remember(contexto) { contexto.getSharedPreferences("duna_historico", android.content.Context.MODE_PRIVATE) }
+    var historicoAssistido by remember(contexto) {
+        mutableStateOf(run {
+            val lista = mutableListOf<HistoricoAssistido>()
+            try {
+                val json = JSONArray(preferenciasHistorico.getString("lista", "[]") ?: "[]")
+                for (i in 0 until json.length()) {
+                    val o = json.optJSONObject(i) ?: continue
+                    lista.add(HistoricoAssistido(
+                        o.optString("conteudoId"), o.optString("titulo"), o.optString("imagem"),
+                        o.optString("modulo"), o.optString("episodioId"), o.optString("episodioNome"),
+                        o.optString("temporada"), o.optString("url"), o.optLong("posicao"),
+                        o.optLong("duracao"), o.optLong("atualizadoEm")
+                    ))
+                }
+            } catch (_: Exception) { }
+            lista.sortedByDescending { it.atualizadoEm }
+        })
+    }
+    var historicoAtual by remember { mutableStateOf<HistoricoAssistido?>(null) }
+    var posicaoInicialPendente by remember { mutableLongStateOf(0L) }
     val progressoDownloads = remember { androidx.compose.runtime.mutableStateMapOf<Long, ProgressoDownload>() }
     val amostrasDownloads = remember { mutableMapOf<Long, Pair<Long, Long>>() }
     val velocidadesEstaveis = remember { mutableMapOf<Long, Long>() }
+    val estimativasEstaveis = remember { mutableMapOf<Long, Long>() }
     LaunchedEffect(downloads) {
         while (true) {
             downloads.forEach { item ->
@@ -392,7 +415,10 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             velocidadeNova > 0L -> velocidadeNova
                             else -> velocidadeAnterior
                         }
-                        if (velocidade > 0L) velocidadesEstaveis[item.downloadId] = velocidade
+                        if (velocidade > 0L) {
+                            velocidadesEstaveis[item.downloadId] = velocidade
+                            if (total > baixado) estimativasEstaveis[item.downloadId] = (total - baixado) / velocidade
+                        }
                         amostrasDownloads[item.downloadId] = baixado to agora
                         progressoDownloads[item.downloadId] = ProgressoDownload(baixado, total, velocidade, status)
                     }
@@ -479,10 +505,52 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             playerCompartilhado.playWhenReady = true
         }
     }
+    LaunchedEffect(reproducao?.second, posicaoInicialPendente) {
+        if (!reproducao?.second.isNullOrBlank() && posicaoInicialPendente > 0L) {
+            repeat(100) {
+                if (playerCompartilhado.playbackState == Player.STATE_READY) {
+                    playerCompartilhado.seekTo(posicaoInicialPendente)
+                    posicaoInicialPendente = 0L
+                    return@LaunchedEffect
+                }
+                kotlinx.coroutines.delay(100)
+            }
+        }
+    }
     val larguraCategorias = ((categorias.maxOfOrNull { it.nome.length } ?: 12) * 6.5f + 34f)
         .coerceIn(112f, 210f).dp
-    val nomeCategoriaAtual = categorias.firstOrNull { it.id == categoriaSelecionada }?.nome ?: "Todos"
+    val categoriasExibidas = if (aba == "SÉRIES") listOf(Categoria("recentes", "Recentes")) + categorias.filterNot { it.id == "recentes" } else categorias
+    val nomeCategoriaAtual = if (categoriaSelecionada == "recentes") "Recentes" else categorias.firstOrNull { it.id == categoriaSelecionada }?.nome ?: "Todos"
 
+    fun salvarHistorico(item: HistoricoAssistido) {
+        val atualizado = item.copy(atualizadoEm = System.currentTimeMillis())
+        historicoAssistido = (historicoAssistido.filterNot {
+            it.conteudoId == atualizado.conteudoId && it.modulo == atualizado.modulo &&
+                it.episodioId == atualizado.episodioId
+        } + atualizado).sortedByDescending { it.atualizadoEm }
+        val json = JSONArray()
+        historicoAssistido.forEach { h ->
+            json.put(JSONObject().put("conteudoId", h.conteudoId).put("titulo", h.titulo)
+                .put("imagem", h.imagem).put("modulo", h.modulo).put("episodioId", h.episodioId)
+                .put("episodioNome", h.episodioNome).put("temporada", h.temporada).put("url", h.url)
+                .put("posicao", h.posicao).put("duracao", h.duracao).put("atualizadoEm", h.atualizadoEm))
+        }
+        preferenciasHistorico.edit().putString("lista", json.toString()).apply()
+    }
+    fun iniciarEpisodio(serie: Conteudo, ep: Episodio, abrirTelaCheia: Boolean = false) {
+        val url = "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
+        val salvo = historicoAssistido.firstOrNull {
+            it.modulo == "SÉRIES" && it.conteudoId == serie.id && it.episodioId == ep.id
+        }
+        historicoAtual = HistoricoAssistido(
+            serie.id, serie.nome, serie.imagem, "SÉRIES", ep.id, ep.nome, ep.temporada,
+            url, salvo?.posicao ?: 0L, salvo?.duracao ?: 0L, System.currentTimeMillis()
+        )
+        posicaoInicialPendente = salvo?.posicao ?: 0L
+        salvarHistorico(historicoAtual!!)
+        reproducao = "${ep.temporada} • ${ep.nome}" to url
+        if (abrirTelaCheia) telaCheiaAtiva = true
+    }
     fun pararReproducao() {
         playerCompartilhado.stop()
         playerCompartilhado.clearMediaItems()
@@ -558,7 +626,15 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     LaunchedEffect(aba, categoriaSelecionada) {
         val abaSolicitada = aba
         val categoriaSolicitada = categoriaSelecionada
-        if (abaSolicitada == "INÍCIO" || abaSolicitada == "FAVORITOS" || abaSolicitada == "DOWNLOADS") {
+        if (abaSolicitada == "SÉRIES" && categoriaSolicitada == "recentes") {
+            categorias = cacheCategorias["SÉRIES"] ?: categorias
+            conteudos = historicoAssistido.filter { it.modulo == "SÉRIES" }
+                .distinctBy { it.conteudoId }
+                .sortedByDescending { it.atualizadoEm }
+                .map { Conteudo(it.conteudoId, it.titulo, it.imagem) }
+            carregando = false
+            erro = ""
+        } else if (abaSolicitada == "INÍCIO" || abaSolicitada == "FAVORITOS" || abaSolicitada == "DOWNLOADS") {
             categorias = emptyList()
             conteudos = emptyList()
             carregando = false
@@ -752,8 +828,11 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                                 val baixado = metricas?.baixado ?: cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
                                                 val total = metricas?.total ?: cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
                                                 progresso = if (total > 0) (baixado * 100 / total).toInt() else 0
-                                                val velocidade = metricas?.velocidade ?: 0L
-                                                val restante = if (velocidade > 0 && total > baixado) formatarTempo((total - baixado) / velocidade) else "calculando"
+                                                val velocidade = metricas?.velocidade ?: velocidadesEstaveis[item.downloadId] ?: 0L
+                                                val segundosRestantes = if (velocidade > 0L && total > baixado) {
+                                                    ((total - baixado) / velocidade).also { estimativasEstaveis[item.downloadId] = it }
+                                                } else estimativasEstaveis[item.downloadId]
+                                                val restante = segundosRestantes?.let { formatarTempo(it) } ?: "calculando..."
                                                 statusTexto = "Baixando • $progresso% • ${formatarBytes(velocidade)}/s • faltam $restante • ${formatarBytes(baixado)} / ${if (total > 0) formatarBytes(total) else "tamanho desconhecido"}"
                                             }
                                             DownloadManager.STATUS_PAUSED -> statusTexto = "Pausado"
@@ -914,8 +993,8 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         erro.isNotBlank() -> Text(erro, color = Color(0xFF3A2029), fontSize = 11.sp)
                         else -> androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             item { CategoriaLinha("Todos", categoriaSelecionada == "all") { categoriaSelecionada = "all" } }
-                            items(categorias.size) { i ->
-                                val cat = categorias[i]
+                            items(categoriasExibidas.size) { i ->
+                                val cat = categoriasExibidas[i]
                                 CategoriaLinha(cat.nome, categoriaSelecionada == cat.id) {
                                     categoriaSelecionada = cat.id
                                 }
@@ -1072,7 +1151,12 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     modifier = Modifier.fillMaxSize(),
                     telaCheia = true,
                     onTelaCheia = { pararReproducao() },
-                    onFechar = { pararReproducao() }
+                    onFechar = { pararReproducao() },
+                    onProgress = { pos, dur ->
+                        historicoAtual?.let { h ->
+                            if (pos > 0L) salvarHistorico(h.copy(posicao = pos, duracao = dur))
+                        }
+                    }
                 )
                 if (aba == "TV AO VIVO") {
                     Box(Modifier.align(Alignment.TopEnd).padding(14.dp)) {
@@ -1159,7 +1243,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(episodios.filter { it.temporada == temporadaAtiva }) { ep ->
                                     Row(Modifier.fillMaxWidth().background(Color(0x553A2029), RoundedCornerShape(8.dp)).clickable {
-                                        reproducao = "${ep.temporada} • ${ep.nome}" to "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
+                                        serieSelecionada?.let { iniciarEpisodio(it, ep) }
                                         mostrarEpisodiosPlayer = false
                                     }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("▶", color = Dourado, fontSize = 14.sp)
@@ -1349,11 +1433,19 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             enabled = moduloDetalhe != "SÉRIES" || episodios.isNotEmpty(),
                             onClick = {
                                 if (moduloDetalhe == "SÉRIES") {
-                                    val ep = episodios.firstOrNull { it.temporada == temporadaAtiva } ?: episodios.firstOrNull()
-                                    if (ep != null) reproducao = "${ep.temporada} • ${ep.nome}" to "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
+                                    val salvo = historicoAssistido.firstOrNull { it.modulo == "SÉRIES" && it.conteudoId == item.id }
+                                    val ep = episodios.firstOrNull { it.id == salvo?.episodioId }
+                                        ?: episodios.firstOrNull { it.temporada == temporadaAtiva } ?: episodios.firstOrNull()
+                                    if (ep != null) iniciarEpisodio(item, ep)
                                 } else {
                                     val ext = item.extensao.ifBlank { "mp4" }
-                                    reproducao = item.nome to "$SERVIDOR/movie/${enc(usuario)}/${enc(senha)}/${item.id}.$ext"
+                                    val url = "$SERVIDOR/movie/${enc(usuario)}/${enc(senha)}/${item.id}.$ext"
+                                    val salvo = historicoAssistido.firstOrNull { it.modulo == "FILMES" && it.conteudoId == item.id }
+                                    historicoAtual = HistoricoAssistido(item.id, item.nome, item.imagem, "FILMES", "", "", "", url,
+                                        salvo?.posicao ?: 0L, salvo?.duracao ?: 0L, System.currentTimeMillis())
+                                    posicaoInicialPendente = salvo?.posicao ?: 0L
+                                    salvarHistorico(historicoAtual!!)
+                                    reproducao = item.nome to url
                                 }
                                 itemSelecionado = null
                                 telaCheiaAtiva = true
@@ -1363,7 +1455,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA63B60), contentColor = Color.White),
                             shape = RoundedCornerShape(18.dp)
                         ) {
-                            Text(if (aba == "SÉRIES") "▶ Assistir" else "▶ Assistir", fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                            Text(if (aba == "SÉRIES" && historicoAssistido.any { it.modulo == "SÉRIES" && it.conteudoId == item.id }) "▶ Continuar" else "▶ Assistir", fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
                         }
                         OutlinedButton(
                             onClick = { alternarFavorito(item, moduloDetalhe) },
@@ -1463,10 +1555,8 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                         Modifier.fillMaxWidth()
                                             .background(Color.White, RoundedCornerShape(9.dp))
                                             .clickable {
-                                                val url = "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
-                                                reproducao = "${ep.temporada} • ${ep.nome}" to url
+                                                iniciarEpisodio(item, ep, true)
                                                 itemSelecionado = null
-                                                telaCheiaAtiva = true
                                             }
                                             .padding(horizontal = 9.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically
@@ -1528,7 +1618,10 @@ private fun MiniPlayerCanal(
         player = player,
         modifier = modifier,
         telaCheia = false,
-        onTelaCheia = onTelaCheia
+        onTelaCheia = onTelaCheia,
+        onProgress = { pos, dur ->
+            historicoAtual?.let { h -> if (pos > 0L) salvarHistorico(h.copy(posicao = pos, duracao = dur)) }
+        }
     )
 }
 
@@ -1555,7 +1648,8 @@ private fun PlayerDuna(
     modifier: Modifier = Modifier,
     telaCheia: Boolean,
     onTelaCheia: () -> Unit,
-    onFechar: (() -> Unit)? = null
+    onFechar: (() -> Unit)? = null,
+    onProgress: ((Long, Long) -> Unit)? = null
 ) {
     var tocando by remember { mutableStateOf(player.isPlaying) }
     var modoImagem by remember { mutableIntStateOf(if (telaCheia) AspectRatioFrameLayout.RESIZE_MODE_FIT else AspectRatioFrameLayout.RESIZE_MODE_FIT) }
@@ -1595,7 +1689,8 @@ private fun PlayerDuna(
             posicao = player.currentPosition.coerceAtLeast(0L)
             duracao = player.duration.takeIf { it > 0 } ?: 0L
             tocando = player.isPlaying
-            kotlinx.coroutines.delay(400)
+            if (posicao > 0L) onProgress?.invoke(posicao, duracao)
+            kotlinx.coroutines.delay(1000)
         }
     }
 
