@@ -303,6 +303,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     var temporadaAtiva by remember { mutableStateOf("") }
     var mostrarEpisodiosPlayer by remember { mutableStateOf(false) }
     var mostrarCanaisPlayer by remember { mutableStateOf(false) }
+    var controlesTvVisiveis by remember { mutableStateOf(false) }
     var menuCategoriasPlayer by remember { mutableStateOf(false) }
     var menuTemporadasAberto by remember { mutableStateOf(false) }
     var descricaoDetalhe by remember { mutableStateOf("") }
@@ -1164,6 +1165,9 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     telaCheia = true,
                     onTelaCheia = { pararReproducao() },
                     onFechar = { pararReproducao() },
+                    tvAoVivo = aba == "TV AO VIVO",
+                    programaAtual = if (aba == "TV AO VIVO") epg.firstOrNull()?.titulo.orEmpty() else "",
+                    onControlesVisibilityChanged = { controlesTvVisiveis = it },
                     onProgress = { pos, dur ->
                         historicoAtual?.let { h ->
                             if (pos > 0L) salvarHistorico(h.copy(posicao = pos, duracao = dur))
@@ -1171,7 +1175,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     }
                 )
                 if (aba == "TV AO VIVO") {
-                    Box(Modifier.align(Alignment.TopEnd).padding(14.dp)) {
+                    if (controlesTvVisiveis) Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
                         Button(onClick = { mostrarCanaisPlayer = !mostrarCanaisPlayer }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xDD3A2029))) {
                             Text(if (mostrarCanaisPlayer) "✕ FECHAR LISTA" else "☰ CANAIS", color = Color.White, fontSize = 11.sp)
                         }
@@ -1658,6 +1662,9 @@ private fun PlayerDuna(
     telaCheia: Boolean,
     onTelaCheia: () -> Unit,
     onFechar: (() -> Unit)? = null,
+    tvAoVivo: Boolean = false,
+    programaAtual: String = "",
+    onControlesVisibilityChanged: ((Boolean) -> Unit)? = null,
     onProgress: ((Long, Long) -> Unit)? = null
 ) {
     var tocando by remember { mutableStateOf(player.isPlaying) }
@@ -1688,8 +1695,9 @@ private fun PlayerDuna(
         }
     }
     LaunchedEffect(controlesVisiveis) {
+        onControlesVisibilityChanged?.invoke(controlesVisiveis)
         if (controlesVisiveis) {
-            kotlinx.coroutines.delay(4000)
+            kotlinx.coroutines.delay(3500)
             controlesVisiveis = false
         }
     }
@@ -1783,7 +1791,7 @@ private fun PlayerDuna(
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
                     setKeepContentOnPlayerReset(false)
                 } },
-                update = { it.player = player; it.resizeMode = modoImagem },
+                update = { it.player = player; it.resizeMode = modoImagem; it.keepScreenOn = tvAoVivo && player.isPlaying },
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -1840,13 +1848,17 @@ private fun PlayerDuna(
                             Text("${duracao / 60000}:${((duracao / 1000) % 60).toString().padStart(2, '0')}", color = Color.White, fontSize = 10.sp)
                         }
                     }
-                    Spacer(Modifier.height(5.dp))
+                    if (tvAoVivo && programaAtual.isNotBlank()) {
+                        Text("AGORA: $programaAtual", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp))
+                    }
+                    Spacer(Modifier.height(if (tvAoVivo) 1.dp else 5.dp))
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TextButton(onClick = { alternarVelocidade() }) {
+                        if (!tvAoVivo) TextButton(onClick = { alternarVelocidade() }) {
                             Text("${velocidadeAtual.toInt()}x", color = if (velocidadeAtual > 1f) Dourado else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                         TextButton(onClick = { alternarFormato() }) {
