@@ -310,7 +310,7 @@ export default function App() {
           </section>
         </section>
       )}
-      {player && <VideoPlayer mini source={player.url} title={player.title} onClose={() => setPlayer(null)} />}
     </main>
+    {player && <VideoPlayer mini source={player.url} title={player.title} onClose={() => setPlayer(null)} />}
   </div>
 }
