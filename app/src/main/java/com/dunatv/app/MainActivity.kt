@@ -6,6 +6,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.layout.ContentScale
@@ -101,7 +103,58 @@ fun TelaLogin() {
     var carregando by remember { mutableStateOf(false) }
     var mensagem by remember { mutableStateOf("") }
     var autenticado by remember { mutableStateOf(false) }
+    var verificandoSessao by remember { mutableStateOf(true) }
     val contexto = LocalContext.current
+    val preferencias = remember { contexto.getSharedPreferences("duna_login", android.content.Context.MODE_PRIVATE) }
+
+    fun validarAcesso(u: String, s: String, salvar: Boolean) {
+        if (u.isBlank() || s.isBlank()) {
+            verificandoSessao = false
+            carregando = false
+            mensagem = "Informe usuário e senha."
+            return
+        }
+        carregando = true
+        thread {
+            var resultado = ""
+            var sucesso = false
+            try {
+                val json = JSONObject(chamadaXtream(u.trim(), s, "get_account_info"))
+                val info = json.optJSONObject("user_info")
+                sucesso = info?.optString("auth") == "1" &&
+                    info.optString("status").equals("Active", ignoreCase = true)
+                if (!sucesso) resultado = "Usuário ou senha inválidos/inativos."
+            } catch (_: Exception) {
+                resultado = "Falha ao conectar. Verifique sua internet e tente novamente."
+            }
+            contexto.mainExecutor.execute {
+                carregando = false
+                verificandoSessao = false
+                autenticado = sucesso
+                mensagem = resultado
+                if (sucesso && salvar) {
+                    preferencias.edit()
+                        .putString("usuario", u.trim())
+                        .putString("senha", s)
+                        .apply()
+                } else if (!sucesso && salvar) {
+                    preferencias.edit().clear().apply()
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val usuarioSalvo = preferencias.getString("usuario", "").orEmpty()
+        val senhaSalva = preferencias.getString("senha", "").orEmpty()
+        if (usuarioSalvo.isNotBlank() && senhaSalva.isNotBlank()) {
+            usuario = usuarioSalvo
+            senha = senhaSalva
+            validarAcesso(usuarioSalvo, senhaSalva, true)
+        } else {
+            verificandoSessao = false
+        }
+    }
 
     if (autenticado) {
         TelaCatalogo(usuario.trim(), senha)
@@ -109,75 +162,91 @@ fun TelaLogin() {
     }
 
     MaterialTheme {
-        Box(Modifier.fillMaxSize().background(Fundo), contentAlignment = Alignment.Center) {
-            Column(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp)
-                    .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text("DUNA TV", color = Dourado, fontSize = 38.sp, fontWeight = FontWeight.Black, letterSpacing = 7.sp)
-                Spacer(Modifier.height(8.dp))
-                Text("Seu entretenimento em um só lugar.", color = Color(0xFF8A6672), fontSize = 15.sp)
-                Spacer(Modifier.height(22.dp))
-                Column(Modifier.fillMaxWidth().background(Painel, RoundedCornerShape(20.dp)).padding(24.dp)) {
-                    Text("Entrar", color = Color(0xFF3A2029), fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Digite seu usuário e senha para continuar.", color = Color(0xFF8A6672), fontSize = 14.sp)
-                    Spacer(Modifier.height(20.dp))
-                    OutlinedTextField(
-                        value = usuario, onValueChange = { usuario = it; mensagem = "" },
-                        modifier = Modifier.fillMaxWidth(), label = { Text("Usuário") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
-                        colors = campoCores()
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = senha, onValueChange = { senha = it; mensagem = "" },
-                        modifier = Modifier.fillMaxWidth(), label = { Text("Senha") }, singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                        colors = campoCores()
-                    )
-                    if (mensagem.isNotBlank()) {
-                        Spacer(Modifier.height(12.dp))
-                        Text(mensagem, color = Color(0xFFFF8A80), fontSize = 13.sp)
-                    }
-                    Spacer(Modifier.height(20.dp))
-                    Button(
-                        onClick = {
-                            if (usuario.isBlank() || senha.isBlank()) mensagem = "Informe usuário e senha."
-                            else if (!carregando) {
-                                carregando = true
-                                mensagem = ""
-                                val u = usuario.trim()
-                                val s = senha
-                                thread {
-                                    var resultado = ""
-                                    var sucesso = false
-                                    try {
-                                        val json = JSONObject(chamadaXtream(u, s, "get_account_info"))
-                                        val info = json.optJSONObject("user_info")
-                                        sucesso = info?.optString("auth") == "1" &&
-                                            info.optString("status").equals("Active", ignoreCase = true)
-                                        if (!sucesso) resultado = "Usuário ou senha inválidos/inativos."
-                                    } catch (_: Exception) {
-                                        resultado = "Falha ao conectar. Verifique sua internet e tente novamente."
-                                    }
-                                    contexto.mainExecutor.execute {
-                                        carregando = false
-                                        autenticado = sucesso
-                                        mensagem = resultado
-                                    }
-                                }
-                            }
-                        },
-                        enabled = !carregando,
-                        modifier = Modifier.fillMaxWidth().height(54.dp),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Dourado, contentColor = Color.Black)
+        Box(
+            Modifier.fillMaxSize().background(Fundo).padding(horizontal = 28.dp, vertical = 18.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (verificandoSessao) {
+                CircularProgressIndicator(color = Dourado)
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 1050.dp).heightIn(max = 560.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(34.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.weight(0.9f).fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        if (carregando) CircularProgressIndicator(Modifier.size(22.dp), color = Color.Black, strokeWidth = 2.dp)
-                        else Text("ENTRAR", fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_launcher),
+                            contentDescription = "Logo Duna TV",
+                            modifier = Modifier.size(220.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                        Spacer(Modifier.height(18.dp))
+                        Text("DUNA TV", color = Dourado, fontSize = 32.sp,
+                            fontWeight = FontWeight.Black, letterSpacing = 5.sp)
+                        Text("Seu entretenimento em um só lugar.",
+                            color = Color(0xFF8A6672), fontSize = 14.sp)
+                    }
+                    Column(
+                        modifier = Modifier.weight(1.1f).widthIn(max = 470.dp)
+                            .background(Painel, RoundedCornerShape(22.dp))
+                            .padding(horizontal = 28.dp, vertical = 26.dp),
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text("Bem-vindo!", color = Color(0xFF3A2029),
+                            fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(6.dp))
+                        Text("Entre para continuar assistindo.",
+                            color = Color(0xFF8A6672), fontSize = 14.sp)
+                        Spacer(Modifier.height(24.dp))
+                        OutlinedTextField(
+                            value = usuario,
+                            onValueChange = { usuario = it; mensagem = "" },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Usuário") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
+                            colors = campoCores()
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        OutlinedTextField(
+                            value = senha,
+                            onValueChange = { senha = it; mensagem = "" },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Senha") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                            colors = campoCores()
+                        )
+                        if (mensagem.isNotBlank()) {
+                            Spacer(Modifier.height(12.dp))
+                            Text(mensagem, color = Color(0xFFB3261E), fontSize = 13.sp)
+                        }
+                        Spacer(Modifier.height(22.dp))
+                        Button(
+                            onClick = {
+                                if (!carregando) {
+                                    if (usuario.isBlank() || senha.isBlank()) mensagem = "Informe usuário e senha."
+                                    else validarAcesso(usuario, senha, true)
+                                }
+                            },
+                            enabled = !carregando,
+                            modifier = Modifier.fillMaxWidth().height(54.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Dourado, contentColor = Color.White)
+                        ) {
+                            if (carregando) CircularProgressIndicator(
+                                Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp
+                            ) else Text("ENTRAR", fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text("Seu acesso ficará salvo neste aparelho.",
+                            color = Color(0xFF8A6672), fontSize = 12.sp)
                     }
                 }
             }
