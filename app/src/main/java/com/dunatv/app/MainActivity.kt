@@ -445,7 +445,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
         }
     }
 
-    fun abrirConteudo(item: Conteudo) {
+    fun abrirConteudo(item: Conteudo, modulo: String = aba) {
         // Entrar nos detalhes de qualquer filme/série encerra o conteúdo anterior imediatamente.
         pararReproducao()
         itemSelecionado = item
@@ -458,7 +458,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
         carregandoEpisodios = true
         requisicaoEpisodios += 1
         val requisicaoAtual = requisicaoEpisodios
-        if (aba == "SÉRIES") serieSelecionada = item else serieSelecionada = null
+        if (modulo == "SÉRIES") serieSelecionada = item else serieSelecionada = null
         thread {
             var lista = emptyList<Episodio>()
             var falha = ""
@@ -467,7 +467,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             var ano = ""
             var nota = ""
             try {
-                val resposta = if (aba == "SÉRIES") {
+                val resposta = if (modulo == "SÉRIES") {
                     JSONObject(chamadaXtream(usuario, senha, "get_series_info", mapOf("series_id" to item.id)))
                 } else {
                     JSONObject(chamadaXtream(usuario, senha, "get_vod_info", mapOf("vod_id" to item.id)))
@@ -477,12 +477,12 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                 genero = info?.optString("genre").orEmpty()
                 ano = info?.optString("releaseDate").orEmpty().ifBlank { info?.optString("year").orEmpty() }
                 nota = info?.optString("rating").orEmpty()
-                if (aba == "SÉRIES") {
+                if (modulo == "SÉRIES") {
                     lista = lerEpisodios(resposta)
                     if (lista.isEmpty()) falha = "Não foram encontrados episódios para esta série."
                 }
             } catch (_: Exception) {
-                if (aba == "SÉRIES") falha = "Não foi possível carregar os episódios."
+                if (modulo == "SÉRIES") falha = "Não foi possível carregar os episódios."
             }
             contexto.mainExecutor.execute {
                 if (requisicaoEpisodios == requisicaoAtual && itemSelecionado?.id == item.id) {
@@ -578,7 +578,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                             contexto.mainExecutor.execute { if (canalAtual?.id == item.id) { epg = lista; carregandoEpg = false } }
                                         }
                                     } else {
-                                        aba = modulo; categoriaSelecionada = "all"; abrirConteudo(item)
+                                        aba = modulo; categoriaSelecionada = "all"; abrirConteudo(item, modulo)
                                     }
                                 }) {
                                     SubcomposeAsyncImage(
@@ -1252,25 +1252,25 @@ private fun PlayerDuna(
 
                 Row(
                     Modifier.align(Alignment.Center).background(Color(0x99000000), RoundedCornerShape(40.dp))
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     TextButton(onClick = {
                         player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L))
                         controlesVisiveis = true
-                    }) { Text("↶ 10s", color = Color.White, fontSize = 16.sp) }
+                    }) { Text("↶ 10s", color = Color.White, fontSize = 13.sp) }
                     TextButton(onClick = {
                         if (player.isPlaying) player.pause() else { falha = ""; player.play() }
                         tocando = player.isPlaying
                         controlesVisiveis = true
                     }) {
-                        Text(if (tocando) "Ⅱ" else "▶", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                        Text(if (tocando) "Ⅱ" else "▶", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     }
                     TextButton(onClick = {
                         if (duracao > 0L) player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao))
                         controlesVisiveis = true
-                    }) { Text("10s ↷", color = Color.White, fontSize = 16.sp) }
+                    }) { Text("10s ↷", color = Color.White, fontSize = 13.sp) }
                 }
 
                 Column(
