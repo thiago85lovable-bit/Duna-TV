@@ -266,7 +266,7 @@ export default function App() {
             ))}
           </section>
           <section className="live-stage">
-            {player ? (
+            {player?.channelId ? (
               <>
                 <VideoPlayer inline live source={player.url} title={player.title} onClose={() => setPlayer(null)} />
                 <section className="epg-panel">
@@ -333,6 +333,6 @@ export default function App() {
         </section>
       )}
     </main>
-    {player && tab !== 'live' && <VideoPlayer mini source={player.url} title={player.title} onClose={() => setPlayer(null)} />}
+    {player && tab !== 'live' && <VideoPlayer mini live={Boolean(player.channelId)} source={player.url} title={player.title} onClose={() => setPlayer(null)} />}
   </div>
 }
