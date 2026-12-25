@@ -1175,10 +1175,12 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     }
                 )
                 if (aba == "TV AO VIVO") {
-                    if (controlesTvVisiveis) Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                        Button(onClick = { mostrarCanaisPlayer = !mostrarCanaisPlayer }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xDD3A2029))) {
-                            Text(if (mostrarCanaisPlayer) "✕ FECHAR LISTA" else "☰ CANAIS", color = Color.White, fontSize = 11.sp)
-                        }
+                    if (controlesTvVisiveis) {
+                        PlayerOverlayButton(
+                            texto = "☰",
+                            modifier = Modifier.align(Alignment.BottomStart).padding(start = 22.dp, bottom = 22.dp),
+                            onClick = { mostrarCanaisPlayer = !mostrarCanaisPlayer }
+                        )
                     }
                     if (mostrarCanaisPlayer) {
                         Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(300.dp)
@@ -1655,6 +1657,24 @@ private fun criarPlayer(contexto: android.content.Context, url: String): ExoPlay
     }
 
 @Composable
+private fun PlayerOverlayButton(
+    texto: String,
+    modifier: Modifier = Modifier,
+    tamanhoTexto: androidx.compose.ui.unit.TextUnit = 22.sp,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .background(Color(0xCC242424), RoundedCornerShape(50))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(texto, color = Color.White, fontSize = tamanhoTexto, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
 private fun PlayerDuna(
     titulo: String,
     player: ExoPlayer,
@@ -1797,12 +1817,18 @@ private fun PlayerDuna(
 
             if (controlesVisiveis) {
                 Column(
-                    Modifier.align(Alignment.TopStart).padding(start = 24.dp, top = 20.dp, end = 24.dp)
+                    Modifier.align(Alignment.TopStart).padding(start = 24.dp, top = 20.dp, end = 88.dp)
                         .background(Color(0xB8000000), RoundedCornerShape(9.dp))
                         .padding(horizontal = 15.dp, vertical = 9.dp)
                 ) {
                     Text(titulo, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
+
+                PlayerOverlayButton(
+                    texto = "✕",
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 22.dp),
+                    onClick = { onFechar?.invoke() ?: onTelaCheia() }
+                )
 
                 Row(
                     Modifier.align(Alignment.Center).background(Color(0x99000000), RoundedCornerShape(40.dp))
@@ -1810,21 +1836,19 @@ private fun PlayerDuna(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    TextButton(onClick = {
+                    PlayerOverlayButton(texto = "↶", tamanhoTexto = 20.sp, onClick = {
                         player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L))
                         controlesVisiveis = true
-                    }) { Text("↶ 10s", color = Color.White, fontSize = 13.sp) }
-                    TextButton(onClick = {
+                    })
+                    PlayerOverlayButton(texto = if (tocando) "Ⅱ" else "▶", tamanhoTexto = 22.sp, onClick = {
                         if (player.isPlaying) player.pause() else { falha = ""; player.play() }
                         tocando = player.isPlaying
                         controlesVisiveis = true
-                    }) {
-                        Text(if (tocando) "Ⅱ" else "▶", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    }
-                    TextButton(onClick = {
+                    })
+                    PlayerOverlayButton(texto = "↷", tamanhoTexto = 20.sp, onClick = {
                         if (duracao > 0L) player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao))
                         controlesVisiveis = true
-                    }) { Text("10s ↷", color = Color.White, fontSize = 13.sp) }
+                    })
                 }
 
                 Column(
@@ -1852,24 +1876,14 @@ private fun PlayerDuna(
                         Text("AGORA: $programaAtual", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp))
                     }
-                    Spacer(Modifier.height(if (tvAoVivo) 1.dp else 5.dp))
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (!tvAoVivo) TextButton(onClick = { alternarVelocidade() }) {
-                            Text("${velocidadeAtual.toInt()}x", color = if (velocidadeAtual > 1f) Dourado else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        TextButton(onClick = { alternarFormato() }) {
-                            Text("▣ ${formatos.first { it.first == modoImagem }.second}", color = Color.White, fontSize = 12.sp)
-                        }
-                        TextButton(onClick = { alternarLegendas() }) {
-                            Text(if (legendasAtivas) "CC ✓" else "CC  Legendas", color = if (legendasAtivas) Dourado else Color.White, fontSize = 13.sp)
-                        }
-                        TextButton(onClick = { onFechar?.invoke() ?: onTelaCheia() }) {
-                            Text("✕  FECHAR", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
+                    if (!tvAoVivo) {
+                        Spacer(Modifier.height(5.dp))
+                        PlayerOverlayButton(
+                            texto = "${velocidadeAtual.toInt()}x",
+                            tamanhoTexto = 13.sp,
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                            onClick = { alternarVelocidade() }
+                        )
                     }
                 }
             }
