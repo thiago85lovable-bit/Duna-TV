@@ -649,6 +649,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             val ext = item.extensao.ifBlank { "mp4" }
                             reproducao = item.nome to "$SERVIDOR/movie/${enc(usuario)}/${enc(senha)}/${item.id}.$ext"
                             itemSelecionado = null
+                            telaCheiaAtiva = true
                         }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA63B60), contentColor = Color.White)) {
                             Text("▶  PLAY")
                         }
@@ -663,6 +664,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                         val url = "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
                                         reproducao = "${ep.temporada} • ${ep.nome}" to url
                                         itemSelecionado = null
+                                        telaCheiaAtiva = true
                                     }, modifier = Modifier.fillMaxWidth()) {
                                         Text("▶  ${ep.temporada} • ${ep.nome}", color = Color(0xFF3A2029), maxLines = 2)
                                     }
