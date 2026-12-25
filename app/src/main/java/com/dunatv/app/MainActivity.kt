@@ -364,14 +364,14 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                 .setAllowedOverRoaming(false)
                 .setDestinationInExternalFilesDir(contexto, Environment.DIRECTORY_MOVIES, nomeArquivo)
             val id = gerenciadorDownloads.enqueue(pedido)
-            downloads = downloads + DownloadOffline(id, nome, destino.absolutePath, url)
+            downloads = (downloads + DownloadOffline(id, nome, destino.absolutePath, url)).toMutableList()
             salvarDownloads(downloads)
         } catch (_: Exception) { }
     }
     fun excluirDownload(item: DownloadOffline) {
         try { gerenciadorDownloads.remove(item.downloadId) } catch (_: Exception) { }
         try { File(item.caminho).delete() } catch (_: Exception) { }
-        downloads = downloads.filterNot { it.downloadId == item.downloadId }
+        downloads = downloads.filterNot { it.downloadId == item.downloadId }.toMutableList()
         salvarDownloads(downloads)
     }
     val preferenciasFavoritos = remember(contexto) { contexto.getSharedPreferences("duna_favoritos", android.content.Context.MODE_PRIVATE) }
@@ -405,8 +405,8 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     fun alternarFavorito(item: Conteudo, modulo: String) {
         val chave = "$modulo:${item.id}"
         val existe = favoritos.any { "${it.modulo}:${it.conteudo.id}" == chave }
-        favoritos = if (existe) favoritos.filterNot { "${it.modulo}:${it.conteudo.id}" == chave }
-            else favoritos + Favorito(modulo, item)
+        favoritos = (if (existe) favoritos.filterNot { "${it.modulo}:${it.conteudo.id}" == chave }
+            else favoritos + Favorito(modulo, item)).toMutableList()
         salvarFavoritos(favoritos)
     }
     val playerCompartilhado = remember(contexto) { ExoPlayer.Builder(contexto).build() }
