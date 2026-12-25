@@ -447,7 +447,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                 Column(Modifier.weight(0.70f).fillMaxHeight().background(Color(0xFFFDF1F5)).padding(horizontal = 6.dp, vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (reproducao != null && !telaCheiaAtiva) {
                         MiniPlayerCanal(reproducao!!.first, playerCompartilhado,
-                            modifier = Modifier.fillMaxWidth(0.72f), onTelaCheia = { telaCheiaAtiva = true })
+                            modifier = Modifier.fillMaxWidth(), onTelaCheia = { telaCheiaAtiva = true })
                     } else if (reproducao == null) {
                         Box(Modifier.fillMaxWidth().weight(0.52f).background(Color.Black, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
                             Text("Escolha um canal", color = Color(0xFF8A6672), fontSize = 11.sp)
@@ -702,12 +702,6 @@ private fun PlayerDuna(
 ) {
     var tocando by remember { mutableStateOf(player.isPlaying) }
     var modoImagem by remember { mutableIntStateOf(if (telaCheia) AspectRatioFrameLayout.RESIZE_MODE_FILL else AspectRatioFrameLayout.RESIZE_MODE_FIT) }
-    var velocidadeRede by remember { mutableLongStateOf(0L) }
-    var resolucao by remember { mutableStateOf("Aguardando sinal") }
-    var taxaBits by remember { mutableLongStateOf(0L) }
-    var dadosRecebidos by remember { mutableLongStateOf(0L) }
-    var estado by remember { mutableStateOf("Conectando") }
-    var mostrarInfo by remember { mutableStateOf(false) }
     var controlesVisiveis by remember { mutableStateOf(false) }
     var falha by remember { mutableStateOf("") }
     var posicao by remember { mutableLongStateOf(0L) }
@@ -716,46 +710,14 @@ private fun PlayerDuna(
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) { tocando = isPlaying }
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                estado = when (playbackState) {
-                    Player.STATE_BUFFERING -> "Carregando transmissão"
-                    Player.STATE_READY -> if (player.isPlaying) "Ao vivo • Reproduzindo" else "Pausado"
-                    Player.STATE_ENDED -> "Transmissão encerrada"
-                    else -> "Conectando"
-                }
-            }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 falha = error.errorCodeName
                 estado = "Falha na reprodução"
             }
-            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
-                resolucao = if (videoSize.width > 0 && videoSize.height > 0)
-                    "${videoSize.width} × ${videoSize.height}" else "Resolução indisponível"
-            }
-        }
-        val analytics = object : androidx.media3.exoplayer.analytics.AnalyticsListener {
-            override fun onBandwidthEstimate(
-                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
-                totalLoadTimeMs: Int,
-                totalBytesLoaded: Long,
-                bitrateEstimate: Long
-            ) {
-                velocidadeRede = bitrateEstimate
-            }
-            override fun onLoadCompleted(
-                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
-                loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
-                mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData
-            ) {
-                dadosRecebidos += loadEventInfo.bytesLoaded
-                mediaLoadData.trackFormat?.bitrate?.takeIf { it > 0 }?.let { taxaBits = it.toLong() }
-            }
         }
         player.addListener(listener)
-        player.addAnalyticsListener(analytics)
         onDispose {
             player.removeListener(listener)
-            player.removeAnalyticsListener(analytics)
         }
     }
 
@@ -997,11 +959,6 @@ private fun PlayerDuna(
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()) {
-                        TextButton(onClick = { mostrarInfo = !mostrarInfo; controlesVisiveis = true },
-                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
-                            Text("INFO", color = Color.White, fontSize = 8.sp)
-                        }
-
                     }
                 }
             }
@@ -1012,17 +969,6 @@ private fun PlayerDuna(
                     TextButton(onClick = { falha = ""; player.prepare(); player.play() }) {
                         Text("TENTAR NOVAMENTE", color = Dourado)
                     }
-                }
-            }
-            if (mostrarInfo) {
-                Row(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .background(Color(0xCC100E12)).padding(horizontal = 7.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(estado, color = Color.White, fontSize = if (telaCheia) 11.sp else 8.sp, maxLines = 1)
-                    Text(resolucao, color = Dourado, fontSize = if (telaCheia) 11.sp else 8.sp)
                 }
             }
         }
@@ -1045,9 +991,6 @@ private fun PlayerDuna(
             }, contentPadding = PaddingValues(horizontal = 4.dp)) {
                 Text(formatos.first { it.first == modoImagem }.second, color = Color.White, fontSize = if (telaCheia) 12.sp else 8.sp)
             }
-            TextButton(onClick = { mostrarInfo = !mostrarInfo }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                Text("INFO", color = Color.White, fontSize = if (telaCheia) 12.sp else 8.sp)
-            }
             TextButton(onClick = onTelaCheia, contentPadding = PaddingValues(horizontal = 4.dp)) {
                 Text("VOLTAR", color = Dourado, fontSize = 12.sp)
             }
@@ -1064,11 +1007,6 @@ private fun PlayerDuna(
             } else {
                 Text("TRANSMISSÃO AO VIVO", color = Dourado, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Rede: ${formatarVelocidade(velocidadeRede)}", color = Color(0xFF8A6672), fontSize = 10.sp)
-                Text("Vídeo: ${formatarVelocidade(taxaBits)}", color = Color(0xFF8A6672), fontSize = 10.sp)
-                Text("Recebido: ${formatarBytes(dadosRecebidos)}", color = Color(0xFF8A6672), fontSize = 10.sp)
-            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("VOLUME", color = Color(0xFF8A6672), fontSize = 10.sp)
                 var volume by remember(player) { mutableFloatStateOf(player.volume) }
@@ -1080,24 +1018,8 @@ private fun PlayerDuna(
                 )
                 Text("${(volume * 100).toInt()}%", color = Color.White, fontSize = 10.sp)
             }
-        } else {
-            Text(
-                "Rede ${formatarVelocidade(velocidadeRede)}  •  ${resolucao}  •  ${formatarBytes(dadosRecebidos)} recebidos",
-                color = Color(0xFF8A6672), fontSize = 8.sp, maxLines = 1
-            )
         }
     }
-}
-
-private fun formatarVelocidade(valor: Long): String =
-    if (valor <= 0L) "--" else if (valor >= 1_000_000L) "${"%.1f".format(valor / 1_000_000.0)} Mbps"
-    else "${valor / 1_000} Kbps"
-
-private fun formatarBytes(valor: Long): String = when {
-    valor >= 1_073_741_824L -> "${"%.2f".format(valor / 1_073_741_824.0)} GB"
-    valor >= 1_048_576L -> "${"%.1f".format(valor / 1_048_576.0)} MB"
-    valor >= 1_024L -> "${valor / 1_024} KB"
-    else -> "${valor} B"
 }
 
 private fun lerEpg(json: JSONObject): List<ProgramaEpg> {
