@@ -102,12 +102,12 @@ function VideoPlayer({ source, title, onClose, inline = false, mini = false, liv
     return () => document.removeEventListener('fullscreenchange', sync)
   }, [])
   return <div className={(inline ? 'player-layer inline-player' : 'player-layer') + (mini && !expanded ? ' mini-player' : '')}>
-    {!mini || expanded ? <div className="player-top"><strong>{title}</strong><button className="close-player" onClick={onClose}>Parar</button></div> : <button className="mini-expand" onClick={expandPlayer} aria-label="Abrir em tela cheia">⛶</button>}
+    {!mini || expanded ? <div className="player-top"><strong>{title}</strong><button className="close-player" onClick={onClose}>Parar</button></div> : <button className="mini-expand" onClick={expandPlayer} aria-label="Abrir em tela cheia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5" /></svg></button>}
     <video ref={videoRef} controls={!live && (!mini || expanded)} autoPlay playsInline onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onDoubleClick={expandPlayer} />
     {live && <div className="live-player-controls" aria-label="Controles da TV ao vivo">
-      <button type="button" onClick={togglePlayback} aria-label={playing ? 'Pausar' : 'Reproduzir'} title={playing ? 'Pausar' : 'Reproduzir'}>{playing ? 'Ⅱ' : '▶'}</button>
+      <button type="button" onClick={togglePlayback} aria-label={playing ? 'Pausar' : 'Reproduzir'} title={playing ? 'Pausar' : 'Reproduzir'}>{playing ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7z" /></svg>}</button>
       <span className="live-control-separator" />
-      <button type="button" onClick={toggleMute} aria-label={muted ? 'Ativar som' : 'Silenciar'} title={muted ? 'Ativar som' : 'Silenciar'}>{muted ? '◖̸' : '◖'}</button>
+      <button type="button" onClick={toggleMute} aria-label={muted ? 'Ativar som' : 'Silenciar'} title={muted ? 'Ativar som' : 'Silenciar'}>{muted ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4zM16 9l5 6m0-6-5 6" /></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></svg>}</button>
       <span className="live-control-separator" />
       <button type="button" onClick={expandPlayer} aria-label="Tela cheia" title="Tela cheia">⛶</button>
     </div>}
