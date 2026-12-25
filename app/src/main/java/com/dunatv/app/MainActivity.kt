@@ -785,55 +785,34 @@ private fun PlayerDuna(
             }
             if (controlesVisiveis) {
                 Row(
-                    Modifier.align(Alignment.TopEnd).fillMaxWidth()
-                        .background(Color(0x99000000)).padding(10.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(onClick = {
-                        val idx = formatos.indexOfFirst { it.first == modoImagem }
-                        modoImagem = formatos[(idx + 1) % formatos.size].first
-                    }) {
-                        Text(formatos.first { it.first == modoImagem }.second, color = Color.White)
-                    }
-                    TextButton(onClick = onFechar ?: onTelaCheia) {
-                        Text("←", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                Row(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .background(Color(0x99000000)).padding(horizontal = 16.dp, vertical = 8.dp),
+                    Modifier.align(Alignment.Center).background(Color(0x99000000), RoundedCornerShape(32.dp))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
                     TextButton(onClick = {
                         if (duracao > 0L) player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L))
-                    }) { Text("↶ 10", color = Color.White, fontSize = 13.sp) }
+                        controlesVisiveis = true
+                    }) { Text("↶ 10", color = Color.White, fontSize = 14.sp) }
                     TextButton(onClick = {
                         if (player.isPlaying) player.pause() else { falha = ""; player.play() }
+                        tocando = player.isPlaying
+                        controlesVisiveis = true
                     }) {
-                        Text(if (tocando) "Ⅱ" else "▶", color = Color.White, fontSize = 22.sp)
+                        Text(if (tocando) "Ⅱ" else "▶", color = Color.White, fontSize = 25.sp)
                     }
                     TextButton(onClick = {
                         if (duracao > 0L) player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao))
-                    }) { Text("10 ↷", color = Color.White, fontSize = 13.sp) }
-                    TextButton(onClick = { mostrarInfo = !mostrarInfo }) {
-                        Text("INFO", color = Dourado)
-                    }
-                    TextButton(onClick = onFechar ?: onTelaCheia) {
-                        Text("LISTA", color = Dourado)
-                    }
-                    TextButton(onClick = onFechar ?: onTelaCheia) {
-                        Text("VOLTAR", color = Color.White)
-                    }
+                        controlesVisiveis = true
+                    }) { Text("10 ↷", color = Color.White, fontSize = 14.sp) }
                 }
-                if (mostrarInfo) {
-                    Text(
-                        "${estado}  •  ${resolucao}  •  Rede ${formatarVelocidade(velocidadeRede)}",
-                        Modifier.align(Alignment.BottomCenter).padding(bottom = 62.dp)
-                            .background(Color(0x99000000), RoundedCornerShape(6.dp)).padding(8.dp),
-                        color = Color.White, fontSize = 11.sp
-                    )
+                TextButton(
+                    onClick = { onFechar?.invoke() ?: onTelaCheia() },
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .background(Color(0xCC100E12)),
+                    contentPadding = PaddingValues(vertical = 2.dp)
+                ) {
+                    Text("VOLTAR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -854,7 +833,7 @@ private fun PlayerDuna(
         Box(
             Modifier.fillMaxWidth().then(if (telaCheia) Modifier.weight(1f) else Modifier.aspectRatio(16f / 10f))
                 .background(Color.Black, RoundedCornerShape(6.dp))
-                .clickable { if (!telaCheia) controlesVisiveis = !controlesVisiveis }
+                .clickable { if (!telaCheia) onTelaCheia() }
         ) {
             AndroidView(
                 factory = { ctx -> PlayerView(ctx).apply {
@@ -925,9 +904,7 @@ private fun PlayerDuna(
                             contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
                             Text("INFO", color = Color.White, fontSize = 8.sp)
                         }
-                        TextButton(onClick = onTelaCheia, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
-                            Text("⛶", color = Dourado, fontSize = 13.sp)
-                        }
+
                     }
                 }
             }
