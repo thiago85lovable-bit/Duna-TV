@@ -24,9 +24,10 @@ const idOf = item => String(item.stream_id ?? item.series_id ?? item.id ?? '')
 const titleOf = item => item.name || item.title || 'Sem título'
 const decodeURIComponentSafe = value => { try { return new TextDecoder().decode(Uint8Array.from(atob(value), c => c.charCodeAt(0))) } catch { return value } }
 
-function VideoPlayer({ source, title, onClose, inline = false }) {
+function VideoPlayer({ source, title, onClose, inline = false, mini = false }) {
   const videoRef = useRef(null)
   const [error, setError] = useState('')
+  const [expanded, setExpanded] = useState(false)
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
@@ -72,9 +73,26 @@ function VideoPlayer({ source, title, onClose, inline = false }) {
       video.load()
     }
   }, [source])
-  return <div className={inline ? 'player-layer inline-player' : 'player-layer'}><div className="player-top"><strong>{title}</strong><button className="close-player" onClick={onClose}>{inline ? 'Parar' : '← Voltar'}</button></div><video ref={videoRef} controls autoPlay playsInline /><div className="player-error">{error}</div></div>
+  async function expandPlayer() {
+    const video = videoRef.current
+    if (!video) return
+    setExpanded(true)
+    try {
+      if (video.requestFullscreen) await video.requestFullscreen()
+      else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen()
+    } catch (error) { console.warn('Tela cheia:', error) }
+  }
+  useEffect(() => {
+    const sync = () => setExpanded(Boolean(document.fullscreenElement))
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  return <div className={(inline ? 'player-layer inline-player' : 'player-layer') + (mini && !expanded ? ' mini-player' : '')}>
+    {!mini || expanded ? <div className="player-top"><strong>{title}</strong><button className="close-player" onClick={onClose}>Parar</button></div> : <button className="mini-expand" onClick={expandPlayer} aria-label="Abrir em tela cheia">⛶</button>}
+    <video ref={videoRef} controls={!mini || expanded} autoPlay playsInline onDoubleClick={expandPlayer} />
+    <div className="player-error">{error}</div>
+  </div>
 }
-
 export default function App() {
   const [username, setUsername] = useState(() => localStorage.getItem('duna_tv_username') || '')
   const [password, setPassword] = useState(() => localStorage.getItem('duna_tv_password') || '')
@@ -88,6 +106,7 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [selected, setSelected] = useState(null)
   const [episodes, setEpisodes] = useState([])
+  const [episodesOpen, setEpisodesOpen] = useState(false)
   const [player, setPlayer] = useState(null)
   const [epg, setEpg] = useState([])
   const [epgLoading, setEpgLoading] = useState(false)
@@ -163,7 +182,7 @@ export default function App() {
 
   async function openItem(item) {
     if (tab === 'series') {
-      setSelected(item); setEpisodes([]); setNotice('')
+      setSelected(item); setEpisodes([]); setEpisodesOpen(false); setNotice('')
       try {
         const data = await api(username.trim(), password, 'get_series_info', {series_id:idOf(item)})
         const all = Object.values(data.episodes || {}).flat().sort((a,b) => Number(a.episode_num || 0) - Number(b.episode_num || 0))
@@ -172,9 +191,15 @@ export default function App() {
       } catch { setNotice('Não foi possível carregar os episódios.') }
       return
     }
+    if (tab === 'movies') { setSelected(item); setEpisodesOpen(false); return }
     const path = tab === 'live' ? 'live' : 'movie'
     const ext = tab === 'live' ? 'ts' : (item.container_extension || 'mp4')
     setPlayer({title:titleOf(item),channelId:tab === 'live' ? idOf(item) : null,url:SERVER + '/' + path + '/' + encodeURIComponent(username.trim()) + '/' + encodeURIComponent(password) + '/' + idOf(item) + '.' + ext})
+  }
+  function playSelectedMovie() {
+    if (!selected || tab !== 'movies') return
+    const ext = selected.container_extension || 'mp4'
+    setPlayer({title:titleOf(selected),url:SERVER + '/movie/' + encodeURIComponent(username.trim()) + '/' + encodeURIComponent(password) + '/' + idOf(selected) + '.' + ext})
   }
   function playEpisode(ep) {
     const ext = ep.container_extension || 'mp4'
@@ -222,7 +247,7 @@ export default function App() {
           <section className="live-stage">
             {player ? (
               <>
-                <VideoPlayer inline source={player.url} title={player.title} onClose={() => setPlayer(null)} />
+                <VideoPlayer inline mini source={player.url} title={player.title} onClose={() => setPlayer(null)} />
                 <section className="epg-panel">
                   <h2 className="epg-channel-title">{player.title}</h2>
                   <div className="epg-title">PROGRAMAÇÃO</div>
@@ -258,19 +283,6 @@ export default function App() {
             {notice && <div className="notice inline-notice">{notice}</div>}
             {loading ? (
               <div className="empty">Carregando catálogo…</div>
-            ) : selected ? (
-              <div className="episode-view">
-                <button className="back-link" onClick={() => setSelected(null)}>← Voltar para séries</button>
-                <h2>{titleOf(selected)}</h2>
-                <div className="episode-list">
-                  {episodes.map(ep => (
-                    <button key={idOf(ep)} className="episode-row" onClick={() => playEpisode(ep)}>
-                      <span>▶</span>
-                      <div><strong>{titleOf(ep)}</strong><small>Episódio {ep.episode_num || ''}</small></div>
-                    </button>
-                  ))}
-                </div>
-              </div>
             ) : (
               <div className="media-grid">
                 {items.map(item => (
@@ -285,9 +297,21 @@ export default function App() {
               </div>
             )}
           </section>
+          <section className="catalog-stage">
+            {player && <VideoPlayer mini source={player.url} title={player.title} onClose={() => setPlayer(null)} />}
+            {selected ? (
+              <div className="selected-details">
+                <div className="selected-poster">{imageOf(selected) ? <img src={imageOf(selected)} /> : <div className="poster-placeholder">DUNA</div>}</div>
+                <h2>{titleOf(selected)}</h2>
+                <p>{selected.plot || selected.overview || selected.description || 'Informações deste conteúdo.'}</p>
+                {tab === 'movies' && <button className="detail-play" onClick={playSelectedMovie}>▶  ASSISTIR AGORA</button>}
+                {tab === 'series' && <button className="episodes-toggle" onClick={() => setEpisodesOpen(v => !v)}>⋯ <span>{episodesOpen ? 'Fechar episódios' : 'Ver episódios'}</span></button>}
+                {tab === 'series' && episodesOpen && <div className="episodes-overlay">{episodes.map(ep => <button key={idOf(ep)} className="episode-row" onClick={() => playEpisode(ep)}><span>▶</span><div><strong>{titleOf(ep)}</strong><small>Episódio {ep.episode_num || ''}</small></div></button>)}</div>}
+              </div>
+            ) : <div className="catalog-hint">Selecione um filme ou série para ver a capa e as informações.</div>}
+          </section>
         </section>
       )}
     </main>
-    {player && tab !== 'live' && <VideoPlayer source={player.url} title={player.title} onClose={()=>setPlayer(null)} />}
   </div>
 }
