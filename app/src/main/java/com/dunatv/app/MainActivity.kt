@@ -843,10 +843,31 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                 decorFitsSystemWindows = false
             )
         ) {
+            val detalheView = LocalView.current
+            val detalheWindow = (detalheView.parent as? DialogWindowProvider)?.window
+            DisposableEffect(detalheWindow) {
+                detalheWindow?.apply {
+                    setBackgroundDrawableResource(android.R.color.transparent)
+                    setDimAmount(0f)
+                    setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+                    addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                    WindowCompat.setDecorFitsSystemWindows(this, false)
+                    val insets = WindowCompat.getInsetsController(this, decorView)
+                    insets.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    insets.hide(WindowInsetsCompat.Type.systemBars())
+                    decorView.systemUiVisibility = (
+                        View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    )
+                    decorView.setPadding(0, 0, 0, 0)
+                }
+                onDispose { }
+            }
             Row(
                 Modifier.fillMaxSize()
                     .background(Color(0xFFFDF1F5))
-                    .padding(start = 18.dp, end = 22.dp, top = 14.dp, bottom = 14.dp),
+                    .padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 18.dp),
                 horizontalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 // Capa inteira à esquerda, ocupando toda a altura disponível.
@@ -858,23 +879,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         contentScale = ContentScale.Fit,
                         error = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("DUNA TV", color = Dourado, fontSize = 12.sp) } }
                     )
-                    Button(
-                        enabled = aba != "SÉRIES" || episodios.isNotEmpty(),
-                        onClick = {
-                            if (aba == "SÉRIES") {
-                                val ep = episodios.firstOrNull { it.temporada == temporadaAtiva } ?: episodios.firstOrNull()
-                                if (ep != null) reproducao = "${ep.temporada} • ${ep.nome}" to "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
-                            } else {
-                                val ext = item.extensao.ifBlank { "mp4" }
-                                reproducao = item.nome to "$SERVIDOR/movie/${enc(usuario)}/${enc(senha)}/${item.id}.$ext"
-                            }
-                            itemSelecionado = null
-                            telaCheiaAtiva = true
-                        },
-                        modifier = Modifier.align(Alignment.BottomStart).padding(14.dp).fillMaxWidth(0.82f).height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA63B60), contentColor = Color.White),
-                        shape = RoundedCornerShape(12.dp)
-                    ) { Text("▶  ASSISTIR AGORA", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+
                 }
 
                 // Informações, sinopse e episódios ficam na área restante.
@@ -921,6 +926,24 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
                     )
+
+                    Button(
+                        enabled = aba != "SÉRIES" || episodios.isNotEmpty(),
+                        onClick = {
+                            if (aba == "SÉRIES") {
+                                val ep = episodios.firstOrNull { it.temporada == temporadaAtiva } ?: episodios.firstOrNull()
+                                if (ep != null) reproducao = "${ep.temporada} • ${ep.nome}" to "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
+                            } else {
+                                val ext = item.extensao.ifBlank { "mp4" }
+                                reproducao = item.nome to "$SERVIDOR/movie/${enc(usuario)}/${enc(senha)}/${item.id}.$ext"
+                            }
+                            itemSelecionado = null
+                            telaCheiaAtiva = true
+                        },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA63B60), contentColor = Color.White),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text(if (aba == "SÉRIES") "▶  ASSISTIR EPISÓDIO" else "▶  ASSISTIR AGORA", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
 
                     if (aba == "SÉRIES") {
                         Row(
