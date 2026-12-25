@@ -71,6 +71,13 @@ data class ProgramaEpg(val titulo: String, val inicio: String, val fim: String, 
 class MainActivity : ComponentActivity() {
     private fun aplicarTelaImersiva() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             systemBarsBehavior =
                 androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -879,7 +886,16 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     setBackgroundDrawableResource(android.R.color.transparent)
                     setDimAmount(0f)
                     setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-                    addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                    addFlags(
+                        WindowManager.LayoutParams.FLAG_FULLSCREEN or
+                            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                    )
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                        attributes = attributes.apply {
+                            layoutInDisplayCutoutMode =
+                                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                        }
+                    }
                     WindowCompat.setDecorFitsSystemWindows(this, false)
                     val insets = WindowCompat.getInsetsController(this, decorView)
                     insets.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -957,23 +973,42 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             .verticalScroll(rememberScrollState())
                     )
 
-                    Button(
-                        enabled = aba != "SÉRIES" || episodios.isNotEmpty(),
-                        onClick = {
-                            if (aba == "SÉRIES") {
-                                val ep = episodios.firstOrNull { it.temporada == temporadaAtiva } ?: episodios.firstOrNull()
-                                if (ep != null) reproducao = "${ep.temporada} • ${ep.nome}" to "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
-                            } else {
-                                val ext = item.extensao.ifBlank { "mp4" }
-                                reproducao = item.nome to "$SERVIDOR/movie/${enc(usuario)}/${enc(senha)}/${item.id}.$ext"
-                            }
-                            itemSelecionado = null
-                            telaCheiaAtiva = true
-                        },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA63B60), contentColor = Color.White),
-                        shape = RoundedCornerShape(12.dp)
-                    ) { Text(if (aba == "SÉRIES") "▶  ASSISTIR EPISÓDIO" else "▶  ASSISTIR AGORA", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                    var favoritoDetalhe by remember(item.id) { mutableStateOf(false) }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            enabled = aba != "SÉRIES" || episodios.isNotEmpty(),
+                            onClick = {
+                                if (aba == "SÉRIES") {
+                                    val ep = episodios.firstOrNull { it.temporada == temporadaAtiva } ?: episodios.firstOrNull()
+                                    if (ep != null) reproducao = "${ep.temporada} • ${ep.nome}" to "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
+                                } else {
+                                    val ext = item.extensao.ifBlank { "mp4" }
+                                    reproducao = item.nome to "$SERVIDOR/movie/${enc(usuario)}/${enc(senha)}/${item.id}.$ext"
+                                }
+                                itemSelecionado = null
+                                telaCheiaAtiva = true
+                            },
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                            modifier = Modifier.height(34.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA63B60), contentColor = Color.White),
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            Text(if (aba == "SÉRIES") "▶ Assistir" else "▶ Assistir", fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                        }
+                        OutlinedButton(
+                            onClick = { favoritoDetalhe = !favoritoDetalhe },
+                            contentPadding = PaddingValues(horizontal = 13.dp, vertical = 0.dp),
+                            modifier = Modifier.height(34.dp),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Dourado)
+                        ) {
+                            Text(if (favoritoDetalhe) "♥ Favorito" else "♡ Favoritar", fontSize = 11.sp)
+                        }
+                    }
 
                     if (aba == "SÉRIES") {
                         Row(
