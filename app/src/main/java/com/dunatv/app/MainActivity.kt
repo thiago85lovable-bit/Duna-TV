@@ -749,6 +749,15 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                         Text(item.nome, color = if (ativo) Color(0xFF3A2029) else Color(0xFF3A2029), fontSize = 10.sp,
                                             maxLines = 2, fontWeight = if (ativo) FontWeight.Bold else FontWeight.Normal)
                                     }
+                                    IconButton(
+                                        onClick = { alternarFavorito(item, "TV AO VIVO") },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Text(
+                                            if (favoritos.any { it.modulo == "TV AO VIVO" && it.conteudo.id == item.id }) "♥" else "♡",
+                                            color = Dourado, fontSize = 17.sp
+                                        )
+                                    }
                                 }
                             }
                         }
