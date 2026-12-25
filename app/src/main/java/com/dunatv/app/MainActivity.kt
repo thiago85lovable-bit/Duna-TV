@@ -622,51 +622,99 @@ private fun TelaCatalogo(usuario: String, senha: String) {
 
     itemSelecionado?.let { item ->
         BackHandler { itemSelecionado = null }
-        Dialog(onDismissRequest = { itemSelecionado = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Row(Modifier.fillMaxSize(0.96f).background(Color(0xFFFDF1F5), RoundedCornerShape(12.dp)).padding(16.dp)) {
+        val temporadas = episodios.map { it.temporada }.distinct()
+        var temporadaAtiva by remember(item.id) { mutableStateOf("") }
+        LaunchedEffect(temporadas) {
+            if (temporadaAtiva.isBlank() && temporadas.isNotEmpty()) temporadaAtiva = temporadas.first()
+        }
+        Dialog(
+            onDismissRequest = { itemSelecionado = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Row(
+                Modifier.fillMaxSize().background(Color(0xFFFDF1F5)).padding(horizontal = 20.dp, vertical = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(22.dp)
+            ) {
                 SubcomposeAsyncImage(
                     model = ImageRequest.Builder(contexto).data(item.imagem.takeIf { it.isNotBlank() }).crossfade(true).build(),
                     contentDescription = item.nome,
-                    modifier = Modifier.weight(0.38f).fillMaxHeight().background(Color(0xFFF9E1E9), RoundedCornerShape(8.dp)),
-                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.weight(0.29f).fillMaxHeight().background(Color(0xFFF9E1E9), RoundedCornerShape(14.dp)),
+                    contentScale = ContentScale.Crop,
                     error = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("DUNA TV", color = Dourado) } }
                 )
-                Spacer(Modifier.width(18.dp))
-                Column(Modifier.weight(0.62f).fillMaxHeight()) {
+                Column(Modifier.weight(0.71f).fillMaxHeight()) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (aba == "FILMES") "FILME" else "SÉRIE", color = Dourado, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { itemSelecionado = null }) { Text("VOLTAR", color = Dourado) }
-                    }
-                    Text(item.nome, color = Color(0xFF3A2029), fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 3)
-                    Spacer(Modifier.height(8.dp))
-                    val metadados = listOf(anoDetalhe, generoDetalhe, if (notaDetalhe.isNotBlank()) "Nota $notaDetalhe" else "").filter { it.isNotBlank() }.joinToString("  •  ")
-                    if (metadados.isNotBlank()) Text(metadados, color = Color(0xFF8A6672), fontSize = 11.sp)
-                    Spacer(Modifier.height(10.dp))
-                    Text(if (descricaoDetalhe.isNotBlank()) descricaoDetalhe else "Informações deste título.", color = Color(0xFF3A2029), fontSize = 12.sp)
-                    Spacer(Modifier.height(12.dp))
-                    if (aba == "FILMES") {
-                        Button(onClick = {
-                            val ext = item.extensao.ifBlank { "mp4" }
-                            reproducao = item.nome to "$SERVIDOR/movie/${enc(usuario)}/${enc(senha)}/${item.id}.$ext"
-                            itemSelecionado = null
-                            telaCheiaAtiva = true
-                        }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA63B60), contentColor = Color.White)) {
-                            Text("▶  PLAY")
+                        Text(if (aba == "FILMES") "FILME" else "SÉRIE", color = Dourado, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { itemSelecionado = null }) {
+                            Text("← Voltar", color = Dourado, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
+                    }
+                    Text(item.nome, color = Color(0xFF3A2029), fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                    Spacer(Modifier.height(7.dp))
+                    val metadados = listOf(anoDetalhe, generoDetalhe, if (notaDetalhe.isNotBlank()) "Nota $notaDetalhe" else "").filter { it.isNotBlank() }.joinToString("  •  ")
+                    if (metadados.isNotBlank()) Text(metadados, color = Color(0xFF8A6672), fontSize = 14.sp)
+                    Spacer(Modifier.height(14.dp))
+                    Text(if (descricaoDetalhe.isNotBlank()) descricaoDetalhe else "Informações deste título.", color = Color(0xFF3A2029), fontSize = 16.sp, lineHeight = 22.sp)
+                    Spacer(Modifier.height(18.dp))
+                    if (aba == "FILMES") {
+                        Spacer(Modifier.weight(1f))
+                        Button(
+                            onClick = {
+                                val ext = item.extensao.ifBlank { "mp4" }
+                                reproducao = item.nome to "$SERVIDOR/movie/${enc(usuario)}/${enc(senha)}/${item.id}.$ext"
+                                itemSelecionado = null
+                                telaCheiaAtiva = true
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA63B60), contentColor = Color.White),
+                            shape = RoundedCornerShape(24.dp)
+                        ) { Text("▶  PLAY", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
                     } else {
-                        Text("EPISÓDIOS", color = Dourado, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        if (temporadas.isNotEmpty()) {
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                temporadas.forEach { temporada ->
+                                    val ativa = temporada == temporadaAtiva
+                                    Surface(
+                                        color = if (ativa) Dourado else Color(0xFFF9E1E9),
+                                        shape = RoundedCornerShape(24.dp),
+                                        modifier = Modifier.clickable { temporadaAtiva = temporada }
+                                    ) {
+                                        Text(temporada, color = if (ativa) Color.White else Dourado, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp))
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text("Episódios", color = Color(0xFF3A2029), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
                         when {
-                            carregandoEpisodios -> CircularProgressIndicator(color = Dourado, modifier = Modifier.size(22.dp))
-                            erroEpisodios.isNotBlank() -> Text(erroEpisodios, color = Color(0xFF8A6672), fontSize = 11.sp)
-                            else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                items(episodios) { ep ->
-                                    TextButton(onClick = {
-                                        val url = "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
-                                        reproducao = "${ep.temporada} • ${ep.nome}" to url
-                                        itemSelecionado = null
-                                        telaCheiaAtiva = true
-                                    }, modifier = Modifier.fillMaxWidth()) {
-                                        Text("▶  ${ep.temporada} • ${ep.nome}", color = Color(0xFF3A2029), maxLines = 2)
+                            carregandoEpisodios -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = Dourado)
+                            }
+                            erroEpisodios.isNotBlank() -> Text(erroEpisodios, color = Color(0xFF8A6672), fontSize = 14.sp)
+                            else -> androidx.compose.foundation.lazy.LazyColumn(
+                                Modifier.weight(1f).fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(episodios.filter { it.temporada == temporadaAtiva }) { ep ->
+                                    Row(
+                                        Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(14.dp))
+                                            .clickable {
+                                                val url = "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
+                                                reproducao = "${ep.temporada} • ${ep.nome}" to url
+                                                itemSelecionado = null
+                                                telaCheiaAtiva = true
+                                            }.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(Modifier.size(48.dp).background(Color(0xFFF9E1E9), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                                            Text("▶", color = Dourado, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        Spacer(Modifier.width(14.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(ep.nome, color = Color(0xFF3A2029), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                            Text("${item.nome} - ${ep.id}", color = Color(0xFF8A6672), fontSize = 13.sp, maxLines = 1)
+                                        }
                                     }
                                 }
                             }
