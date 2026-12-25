@@ -9,6 +9,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -18,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -29,7 +31,9 @@ private const val DUNA_UPDATE_URL = "https://179.188.222.23:8443/api/update/late
 fun VerificadorAtualizacao() {
     val context = LocalContext.current
     var release by remember { mutableStateOf<JSONObject?>(null) }
-    var baixando by remember { mutableStateOf(false) }
+    var downloadId by remember { mutableStateOf<Long?>(null) }
+    var progresso by remember { mutableStateOf(0f) }
+    var instaladorAberto by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         thread {
@@ -58,23 +62,80 @@ fun VerificadorAtualizacao() {
                     }
                 }
             } catch (_: Exception) {
-                // A falha de rede não impede a abertura do aplicativo.
+                // Falha de rede não impede a abertura do aplicativo.
             }
+        }
+    }
+
+    LaunchedEffect(downloadId) {
+        val id = downloadId ?: return@LaunchedEffect
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        while (true) {
+            val query = DownloadManager.Query().setFilterById(id)
+            val cursor = manager.query(query)
+            var status = -1
+            var total = -1L
+            var baixado = 0L
+            cursor?.use {
+                if (it.moveToFirst()) {
+                    status = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    total = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                    baixado = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                }
+            }
+            if (total > 0L) progresso = (baixado.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+
+            when (status) {
+                DownloadManager.STATUS_SUCCESSFUL -> {
+                    if (!instaladorAberto) {
+                        instaladorAberto = true
+                        val apkUri = manager.getUriForDownloadedFile(id)
+                        if (apkUri != null) {
+                            try {
+                                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                    setDataAndType(apkUri, "application/vnd.android.package-archive")
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(installIntent)
+                            } catch (_: Exception) {
+                                Toast.makeText(context, "Download concluído. Toque na notificação para instalar.", Toast.LENGTH_LONG).show()
+                            }
+                        } else {
+                            Toast.makeText(context, "Download concluído, mas não foi possível abrir o instalador.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                    downloadId = null
+                    return@LaunchedEffect
+                }
+                DownloadManager.STATUS_FAILED -> {
+                    Toast.makeText(context, "Falha no download da atualização. Tente novamente.", Toast.LENGTH_LONG).show()
+                    downloadId = null
+                    return@LaunchedEffect
+                }
+            }
+            delay(500)
         }
     }
 
     val atualizacao = release
     if (atualizacao != null) {
         val obrigatoria = atualizacao.optBoolean("mandatory")
+        val baixando = downloadId != null
         AlertDialog(
             onDismissRequest = { if (!obrigatoria && !baixando) release = null },
-            title = { Text("Nova versão do Duna TV") },
+            title = { Text(if (baixando) "Baixando atualização" else "Nova versão do Duna TV") },
             text = {
-                Text(
-                    "Versão ${atualizacao.optString("versionName")} disponível.\n\n" +
-                        atualizacao.optString("releaseNotes").ifBlank { "Melhorias e correções." } +
-                        if (baixando) "\n\nPreparando o download..." else ""
-                )
+                androidx.compose.foundation.layout.Column {
+                    Text(
+                        "Versão ${atualizacao.optString("versionName")} disponível.\n\n" +
+                            atualizacao.optString("releaseNotes").ifBlank { "Melhorias e correções." }
+                    )
+                    if (baixando) {
+                        androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.size(androidx.compose.ui.unit.dp(12)))
+                        LinearProgressIndicator(progress = { progresso })
+                        Text("Download: ${(progresso * 100).toInt()}%")
+                    }
+                }
             },
             confirmButton = {
                 Button(
@@ -100,9 +161,8 @@ fun VerificadorAtualizacao() {
                                     .setAllowedOverRoaming(false)
                                     .setDestinationInExternalFilesDir(context, android.os.Environment.DIRECTORY_DOWNLOADS, "Duna-TV-atualizacao.apk")
                                 val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                                manager.enqueue(request)
-                                baixando = true
-                                Toast.makeText(context, "Download iniciado. Abra a notificação para instalar.", Toast.LENGTH_LONG).show()
+                                downloadId = manager.enqueue(request)
+                                progresso = 0f
                             } catch (_: Exception) {
                                 Toast.makeText(context, "Não foi possível iniciar o download.", Toast.LENGTH_LONG).show()
                             }
@@ -111,7 +171,7 @@ fun VerificadorAtualizacao() {
                 ) { Text(if (baixando) "BAIXANDO..." else "ATUALIZAR") }
             },
             dismissButton = {
-                if (!obrigatoria) TextButton(onClick = { release = null }) { Text("DEPOIS") }
+                if (!obrigatoria && !baixando) TextButton(onClick = { release = null }) { Text("DEPOIS") }
             }
         )
     }
