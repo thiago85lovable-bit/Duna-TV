@@ -59,6 +59,9 @@ private const val SERVIDOR = "http://aston.lat"
 private val Fundo = Color(0xFFFDF1F5)
 private val Painel = Color(0xFFFFFFFF)
 private val Dourado = Color(0xFFA63B60)
+private val LoginFundo = Color(0xFF100811)
+private val LoginPainel = Color(0xFF211321)
+private val LoginAccent = Color(0xFFFF2E9D)
 
 data class Categoria(val id: String, val nome: String)
 data class Conteudo(val id: String, val nome: String, val imagem: String, val extensao: String = "", val epgChannelId: String = "")
@@ -163,11 +166,11 @@ fun TelaLogin() {
 
     MaterialTheme {
         Box(
-            Modifier.fillMaxSize().background(Fundo).padding(horizontal = 28.dp, vertical = 18.dp),
+            Modifier.fillMaxSize().background(LoginFundo).padding(horizontal = 28.dp, vertical = 18.dp),
             contentAlignment = Alignment.Center
         ) {
             if (verificandoSessao) {
-                CircularProgressIndicator(color = Dourado)
+                CircularProgressIndicator(color = LoginAccent)
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth().widthIn(max = 1050.dp).heightIn(max = 560.dp),
@@ -186,22 +189,22 @@ fun TelaLogin() {
                             contentScale = ContentScale.Fit
                         )
                         Spacer(Modifier.height(18.dp))
-                        Text("DUNA TV", color = Dourado, fontSize = 32.sp,
+                        Text("DUNA TV", color = LoginAccent, fontSize = 32.sp,
                             fontWeight = FontWeight.Black, letterSpacing = 5.sp)
                         Text("Seu entretenimento em um só lugar.",
-                            color = Color(0xFF8A6672), fontSize = 14.sp)
+                            color = Color(0xFFC69AAF), fontSize = 14.sp)
                     }
                     Column(
                         modifier = Modifier.weight(1.1f).widthIn(max = 470.dp)
-                            .background(Painel, RoundedCornerShape(22.dp))
+                            .background(LoginPainel, RoundedCornerShape(22.dp))
                             .padding(horizontal = 28.dp, vertical = 26.dp),
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text("Bem-vindo!", color = Color(0xFF3A2029),
+                        Text("Bem-vindo!", color = Color(0xFFFFF4FA),
                             fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(6.dp))
                         Text("Entre para continuar assistindo.",
-                            color = Color(0xFF8A6672), fontSize = 14.sp)
+                            color = Color(0xFFC69AAF), fontSize = 14.sp)
                         Spacer(Modifier.height(24.dp))
                         OutlinedTextField(
                             value = usuario,
@@ -225,7 +228,7 @@ fun TelaLogin() {
                         )
                         if (mensagem.isNotBlank()) {
                             Spacer(Modifier.height(12.dp))
-                            Text(mensagem, color = Color(0xFFB3261E), fontSize = 13.sp)
+                            Text(mensagem, color = Color(0xFFFF7B9D), fontSize = 13.sp)
                         }
                         Spacer(Modifier.height(22.dp))
                         Button(
@@ -238,7 +241,7 @@ fun TelaLogin() {
                             enabled = !carregando,
                             modifier = Modifier.fillMaxWidth().height(54.dp),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Dourado, contentColor = Color.White)
+                            colors = ButtonDefaults.buttonColors(containerColor = LoginAccent, contentColor = Color.White)
                         ) {
                             if (carregando) CircularProgressIndicator(
                                 Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp
@@ -246,7 +249,7 @@ fun TelaLogin() {
                         }
                         Spacer(Modifier.height(12.dp))
                         Text("Seu acesso ficará salvo neste aparelho.",
-                            color = Color(0xFF8A6672), fontSize = 12.sp)
+                            color = Color(0xFFC69AAF), fontSize = 12.sp)
                     }
                 }
             }
