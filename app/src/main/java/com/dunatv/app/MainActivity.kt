@@ -49,6 +49,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.SubcomposeAsyncImage
@@ -409,7 +410,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             else favoritos + Favorito(modulo, item)).toMutableList()
         salvarFavoritos(favoritos)
     }
-    val playerCompartilhado = remember(contexto) { ExoPlayer.Builder(contexto).build() }
+    val playerCompartilhado = remember(contexto) { criarExoPlayer(contexto) }
     DisposableEffect(playerCompartilhado) {
         onDispose { playerCompartilhado.release() }
     }
@@ -642,8 +643,8 @@ private fun TelaCatalogo(usuario: String, senha: String) {
 
     MaterialTheme {
         Row(Modifier.fillMaxSize().background(Color(0xFFFDF1F5)).alpha(if (telaCheiaAtiva || itemSelecionado != null) 0f else 1f)) {
-            Column(Modifier.width(58.dp).fillMaxHeight().background(Color(0xFFF9E1E9)).padding(vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.width(64.dp).fillMaxHeight().background(Color(0xFFF9E1E9)).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("D", color = Dourado, fontSize = 24.sp, fontWeight = FontWeight.Black)
                 listOf("PESQUISA", "TV AO VIVO", "FILMES", "SÉRIES", "FAVORITOS", "DOWNLOADS").forEach { nome ->
                     val ativo = aba == nome
@@ -663,11 +664,11 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             carregando = nome != "INÍCIO"
                             mostrarLista = false
                         }
-                        .padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        .padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(when (nome) { "PESQUISA" -> "⌕"; "TV AO VIVO" -> "▣"; "FILMES" -> "▤"; "SÉRIES" -> "▥"; "FAVORITOS" -> "♥"; else -> "↓" },
-                            color = if (ativo) Color(0xFF3A2029) else Color(0xFF8A6672), fontSize = 17.sp)
+                            color = if (ativo) Color(0xFF3A2029) else Color(0xFF8A6672), fontSize = 15.sp)
                         Text(when (nome) { "PESQUISA" -> "Buscar"; "TV AO VIVO" -> "Ao vivo"; "FILMES" -> "Filmes"; "SÉRIES" -> "Séries"; "FAVORITOS" -> "Favoritos"; else -> "Downloads" },
-                            color = if (ativo) Color(0xFF3A2029) else Color(0xFF8A6672), fontSize = 8.sp, maxLines = 1)
+                            color = if (ativo) Color(0xFF3A2029) else Color(0xFF8A6672), fontSize = 7.sp, maxLines = 1)
                     }
                 }
             }
@@ -733,39 +734,53 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             Text("Você ainda não adicionou favoritos.", color = Color(0xFF8A6672), fontSize = 13.sp)
                         }
                     } else {
-                        LazyVerticalGrid(
-                            columns = GridCells.Adaptive(minSize = 112.dp), modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
+                        val gruposFavoritos = listOf(
+                            "TV AO VIVO" to favoritos.filter { it.modulo == "TV AO VIVO" },
+                            "FILMES" to favoritos.filter { it.modulo == "FILMES" },
+                            "SÉRIES" to favoritos.filter { it.modulo == "SÉRIES" }
+                        )
+                        androidx.compose.foundation.lazy.LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(favoritos, key = { "${it.modulo}:${it.conteudo.id}" }) { favorito ->
-                                Column(Modifier.fillMaxWidth().clickable {
-                                    if (favorito.modulo == "TV AO VIVO") {
-                                        aba = "TV AO VIVO"
-                                        canalAtual = favorito.conteudo
-                                        reproducao = favorito.conteudo.nome to "$SERVIDOR/live/${enc(usuario)}/${enc(senha)}/${favorito.conteudo.id}.ts"
-                                        epg = emptyList()
-                                        carregandoEpg = true
-                                        thread {
-                                            val lista = try { carregarEpgXmltv(usuario, senha, favorito.conteudo.epgChannelId, favorito.conteudo.id) } catch (_: Exception) { emptyList() }
-                                            contexto.mainExecutor.execute { if (canalAtual?.id == favorito.conteudo.id) { epg = lista; carregandoEpg = false } }
-                                        }
-                                    } else {
-                                        aba = favorito.modulo
-                                        categoriaSelecionada = "all"
-                                        abrirConteudo(favorito.conteudo, favorito.modulo)
+                            gruposFavoritos.forEach { (tipo, itensTipo) ->
+                                if (itensTipo.isNotEmpty()) {
+                                    item(key = "cabecalho:$tipo") {
+                                        Text(tipo, color = Dourado, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
-                                }) {
-                                    SubcomposeAsyncImage(
-                                        model = ImageRequest.Builder(contexto).data(favorito.conteudo.imagem.takeIf { it.isNotBlank() }).crossfade(true).build(),
-                                        contentDescription = favorito.conteudo.nome,
-                                        modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(Color(0xFFF9E1E9), RoundedCornerShape(7.dp)),
-                                        contentScale = ContentScale.Crop,
-                                        error = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("DUNA TV", color = Dourado, fontSize = 10.sp) } }
-                                    )
-                                    Spacer(Modifier.height(5.dp))
-                                    Text(favorito.conteudo.nome, color = Color(0xFF3A2029), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                    Text(favorito.modulo, color = Dourado, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                    item(key = "linha:$tipo") {
+                                        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            items(itensTipo, key = { "${it.modulo}:${it.conteudo.id}" }) { favorito ->
+                                                Column(Modifier.width(104.dp).clickable {
+                                                    if (favorito.modulo == "TV AO VIVO") {
+                                                        aba = "TV AO VIVO"
+                                                        canalAtual = favorito.conteudo
+                                                        reproducao = favorito.conteudo.nome to "$SERVIDOR/live/${enc(usuario)}/${enc(senha)}/${favorito.conteudo.id}.ts"
+                                                        epg = emptyList()
+                                                        carregandoEpg = true
+                                                        thread {
+                                                            val lista = try { carregarEpgXmltv(usuario, senha, favorito.conteudo.epgChannelId, favorito.conteudo.id) } catch (_: Exception) { emptyList() }
+                                                            contexto.mainExecutor.execute { if (canalAtual?.id == favorito.conteudo.id) { epg = lista; carregandoEpg = false } }
+                                                        }
+                                                    } else {
+                                                        aba = favorito.modulo
+                                                        categoriaSelecionada = "all"
+                                                        abrirConteudo(favorito.conteudo, favorito.modulo)
+                                                    }
+                                                }) {
+                                                    SubcomposeAsyncImage(
+                                                        model = ImageRequest.Builder(contexto).data(favorito.conteudo.imagem.takeIf { it.isNotBlank() }).crossfade(true).build(),
+                                                        contentDescription = favorito.conteudo.nome,
+                                                        modifier = Modifier.fillMaxWidth().aspectRatio(if (tipo == "TV AO VIVO") 16f / 9f else 2f / 3f).background(Color(0xFFF9E1E9), RoundedCornerShape(7.dp)),
+                                                        contentScale = if (tipo == "TV AO VIVO") ContentScale.Fit else ContentScale.Crop,
+                                                        error = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("DUNA TV", color = Dourado, fontSize = 10.sp) } }
+                                                    )
+                                                    Spacer(Modifier.height(4.dp))
+                                                    Text(limparNumeracao(favorito.conteudo.nome), color = Color(0xFF3A2029), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1349,7 +1364,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1
                                             )
-                                            Text("Episódio ${ep.id}", color = Color(0xFF8A6672), fontSize = 9.sp)
+                                            Text("Toque para assistir", color = Color(0xFF8A6672), fontSize = 9.sp)
                                         }
                                         TextButton(onClick = {
                                             val url = "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
@@ -1395,8 +1410,16 @@ private fun MiniPlayerCanal(
     )
 }
 
+private fun criarExoPlayer(contexto: android.content.Context): ExoPlayer {
+    val buffer = DefaultLoadControl.Builder()
+        .setBufferDurationsMs(30000, 60000, 2500, 5000)
+        .setPrioritizeTimeOverSizeThresholds(true)
+        .build()
+    return ExoPlayer.Builder(contexto).setLoadControl(buffer).build()
+}
+
 private fun criarPlayer(contexto: android.content.Context, url: String): ExoPlayer =
-    ExoPlayer.Builder(contexto).build().apply {
+    criarExoPlayer(contexto).apply {
         setMediaItem(MediaItem.fromUri(url))
         repeatMode = Player.REPEAT_MODE_OFF
         playWhenReady = true
@@ -1737,7 +1760,7 @@ private fun lerEpisodios(json: JSONObject): List<Episodio> {
             val ep = lista.optJSONObject(i) ?: continue
             val id = ep.optString("id")
             if (id.isNotBlank()) {
-                val titulo = ep.optString("title").ifBlank { "Episódio ${i + 1}" }
+                val titulo = limparNumeracao(ep.optString("title").ifBlank { "Episódio ${i + 1}" })
                 val ext = ep.optString("container_extension").ifBlank { "mp4" }
                 resultado.add(Episodio(id, titulo, "Temporada $temporada", ext))
             }
@@ -1745,6 +1768,9 @@ private fun lerEpisodios(json: JSONObject): List<Episodio> {
     }
     return resultado
 }
+
+private fun limparNumeracao(valor: String): String =
+    valor.trim().replace(Regex("^(?:[0-9]{1,4}\\s*[-.)_:]\\s*|\\([0-9]{1,4}\\)\\s*)"), "").trim()
 
 private fun normalizarBusca(valor: String): String =
     java.text.Normalizer.normalize(valor, java.text.Normalizer.Form.NFD)
@@ -1796,7 +1822,7 @@ private fun lerConteudos(json: JSONArray, aba: String): List<Conteudo> {
     for (i in 0 until json.length()) {
         val obj = json.optJSONObject(i) ?: continue
         val id = if (aba == "SÉRIES") obj.optString("series_id") else obj.optString("stream_id")
-        val nome = obj.optString("name", "Sem título")
+        val nome = limparNumeracao(obj.optString("name", "Sem título"))
         val imagem = if (aba == "SÉRIES") obj.optString("cover") else obj.optString("stream_icon")
         val ext = obj.optString("container_extension")
         val epgId = obj.optString("epg_channel_id").ifBlank { obj.optString("epg_id") }
