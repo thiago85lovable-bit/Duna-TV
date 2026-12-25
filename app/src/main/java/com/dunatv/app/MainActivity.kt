@@ -206,6 +206,21 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     val cacheCategorias = remember { java.util.concurrent.ConcurrentHashMap<String, List<Categoria>>() }
     val cacheConteudos = remember { java.util.concurrent.ConcurrentHashMap<String, List<Conteudo>>() }
     val contexto = LocalContext.current
+    val playerCompartilhado = remember(contexto) { ExoPlayer.Builder(contexto).build() }
+    DisposableEffect(playerCompartilhado) {
+        onDispose { playerCompartilhado.release() }
+    }
+    LaunchedEffect(reproducao?.second) {
+        val urlAtiva = reproducao?.second
+        if (urlAtiva.isNullOrBlank()) {
+            playerCompartilhado.stop()
+            playerCompartilhado.clearMediaItems()
+        } else {
+            playerCompartilhado.setMediaItem(MediaItem.fromUri(urlAtiva))
+            playerCompartilhado.prepare()
+            playerCompartilhado.playWhenReady = true
+        }
+    }
     val larguraCategorias = ((categorias.maxOfOrNull { it.nome.length } ?: 12) * 6.5f + 34f)
         .coerceIn(112f, 210f).dp
     val nomeCategoriaAtual = categorias.firstOrNull { it.id == categoriaSelecionada }?.nome ?: "Todos"
@@ -364,6 +379,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                     .background(if (ativo) Color(0xFFE58A59) else Color.Transparent, RoundedCornerShape(4.dp))
                                     .clickable {
                                         canalAtual = item
+                                        reproducao = item.nome to "$SERVIDOR/live/${enc(usuario)}/${enc(senha)}/${item.id}.ts"
                                         epg = emptyList()
                                         carregandoEpg = true
                                         thread {
@@ -393,9 +409,10 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     }
                 }
                 Column(Modifier.weight(0.70f).fillMaxHeight().background(Color(0xFF21191A)).padding(horizontal = 6.dp, vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (canalAtual != null) {
-                        MiniPlayerCanal(canalAtual!!.nome, "$SERVIDOR/live/${enc(usuario)}/${enc(senha)}/${canalAtual!!.id}.ts", modifier = Modifier.fillMaxWidth(0.72f), onTelaCheiaChange = { telaCheiaAtiva = it })
-                    } else {
+                    if (reproducao != null && !telaCheiaAtiva) {
+                        MiniPlayerCanal(reproducao!!.first, playerCompartilhado,
+                            modifier = Modifier.fillMaxWidth(0.72f), onTelaCheia = { telaCheiaAtiva = true })
+                    } else if (reproducao == null) {
                         Box(Modifier.fillMaxWidth().weight(0.52f).background(Color.Black, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
                             Text("Escolha um canal", color = Color.LightGray, fontSize = 11.sp)
                         }
@@ -461,8 +478,10 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                 Text("FECHAR", color = Dourado, fontSize = 9.sp)
                             }
                         }
-                        MiniPlayerCanal(tituloReproducao, urlReproducao,
-                            modifier = Modifier.fillMaxWidth(), onTelaCheiaChange = { telaCheiaAtiva = it })
+                        if (!telaCheiaAtiva) {
+                            MiniPlayerCanal(tituloReproducao, playerCompartilhado,
+                                modifier = Modifier.fillMaxWidth(), onTelaCheia = { telaCheiaAtiva = true })
+                        }
                         Spacer(Modifier.height(8.dp))
                     }
                     TextButton(onClick = { mostrarLista = true }, modifier = Modifier.align(Alignment.End)) { Text("☷ LISTA", color = Dourado, fontSize = 10.sp) }
@@ -483,6 +502,23 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Selecione um conteúdo.", color = Color.LightGray, fontSize = 11.sp) }
                 }
             }
+        }
+    }
+
+    BackHandler(telaCheiaAtiva) { telaCheiaAtiva = false }
+    if (telaCheiaAtiva && reproducao != null) {
+        Dialog(
+            onDismissRequest = { telaCheiaAtiva = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            PlayerDuna(
+                titulo = reproducao!!.first,
+                player = playerCompartilhado,
+                modifier = Modifier.fillMaxSize(),
+                telaCheia = true,
+                onTelaCheia = { telaCheiaAtiva = false },
+                onFechar = { telaCheiaAtiva = false }
+            )
         }
     }
 
@@ -577,37 +613,19 @@ private fun CategoriaLinha(nome: String, selecionada: Boolean, onClick: () -> Un
 }
 
 @Composable
-private fun MiniPlayerCanal(titulo: String, url: String, modifier: Modifier = Modifier.fillMaxWidth(), onTelaCheiaChange: (Boolean) -> Unit) {
-    val contexto = LocalContext.current
-    var telaCheia by remember { mutableStateOf(false) }
-    val player = remember(url) { criarPlayer(contexto, url) }
-    DisposableEffect(player) { onDispose { player.release() } }
-    // Mantém apenas uma PlayerView ligada ao ExoPlayer por vez.
-    // Isso evita disputa de superfície ao alternar entre mini player e tela cheia.
-    if (!telaCheia) {
-        PlayerDuna(
-            titulo = titulo,
-            player = player,
-            modifier = modifier,
-            telaCheia = false,
-            onTelaCheia = { telaCheia = true; onTelaCheiaChange(true) }
-        )
-    }
-    if (telaCheia) {
-        Dialog(
-            onDismissRequest = { player.play(); telaCheia = false; onTelaCheiaChange(false) },
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-        ) {
-            PlayerDuna(
-                titulo = titulo,
-                player = player,
-                modifier = Modifier.fillMaxSize(),
-                telaCheia = true,
-                onTelaCheia = { telaCheia = false },
-                onFechar = { player.play(); telaCheia = false; onTelaCheiaChange(false) }
-            )
-        }
-    }
+private fun MiniPlayerCanal(
+    titulo: String,
+    player: ExoPlayer,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    onTelaCheia: () -> Unit
+) {
+    PlayerDuna(
+        titulo = titulo,
+        player = player,
+        modifier = modifier,
+        telaCheia = false,
+        onTelaCheia = onTelaCheia
+    )
 }
 
 private fun criarPlayer(contexto: android.content.Context, url: String): ExoPlayer =
