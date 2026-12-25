@@ -544,3 +544,106 @@ body { background:#090B12; color:#F5F4F2; }
 .app-shell>.mini-player .player-error{display:none}
 .app-shell>.mini-player .player-top,.app-shell>.mini-player .close-player{display:none}
 @media(max-width:700px){.app-shell>.mini-player{top:66px;right:10px;width:42%;aspect-ratio:18/9;border-radius:8px}.app-shell>.mini-player video{aspect-ratio:18/9;object-fit:cover}}
+
+
+/* DUNA TV — identidade rosa pastel baseada no simulador aprovado */
+:root{
+  color-scheme:light;
+  --bg:#fdf1f5;--rail:#f9e1e9;--mid:#fbe9ef;--card:#fff;
+  --tx:#3a2029;--dim:#8a6672;--pink:#f4aec3;--accent:#a63b60;
+  --gold:#a63b60;--orange:#f4aec3;--panel:#fff;--muted:#8a6672;
+}
+html,body,#root{background:var(--bg);color:var(--tx)}
+body{background:var(--bg);color:var(--tx)}
+.app-shell{background:var(--bg);color:var(--tx)}
+.sidebar{background:var(--rail);border-color:#f0d1dc}
+.sidebar-logo{background:var(--accent);color:#fff}
+.nav-item{background:transparent;color:var(--tx)}
+.nav-item.active{background:var(--pink);color:#542638}
+.main-area,.topbar{background:var(--bg);color:var(--tx);border-color:#efd5df}
+.eyebrow{color:var(--accent)}
+.user-pill{background:#fff;border-color:#efd5df;color:var(--accent)}
+.category-panel,.live-categories{background:var(--mid);border-color:#efd5df}
+.category-panel h3,.live-categories h3,.channel-panel .content-heading h2{color:var(--tx)}
+.category{color:#684653}
+.category.chosen{background:var(--pink);color:#542638}
+.content-panel,.channel-panel{background:var(--card);border-color:#efd5df}
+.content-heading{border-color:#f0dce3}
+.content-heading h2{color:var(--tx)}
+.content-heading span{color:var(--dim)}
+.channel-panel .content-heading{background:#fff}
+.channel-row{background:#fff;color:var(--tx);border-color:transparent}
+.channel-row:hover,.channel-row.playing{background:#fbe3eb;border-color:#e9a9bf;color:#542638}
+.channel-number,.live-dot{color:var(--accent)}
+.media-card{color:var(--tx)}
+.poster{background:#f7e4eb;border-color:#efd5df}
+.poster-placeholder{background:linear-gradient(145deg,#f9e1e9,#fff);color:var(--accent)}
+.play-badge,.placeholder-play{background:var(--pink);color:#542638}
+.catalog-stage,.live-stage{background:var(--bg);color:var(--tx)}
+.epg-panel{background:#fff;border-color:#efd5df}
+.epg-channel-title,.epg-item strong{color:var(--tx)}
+.epg-title,.epg-time{color:var(--accent)}
+.epg-item{border-color:#f2dfe6}
+.epg-empty,.live-placeholder{color:var(--dim)}
+.live-placeholder{background:#fff;border:1px solid #efd5df;border-radius:12px}
+.live-placeholder strong{color:var(--tx)}
+.episode-row{background:#fff;color:var(--tx);border-color:#efd5df}
+.episode-row>span,.back-link{color:var(--accent)}
+.selected-details h2{color:var(--tx)}
+.selected-details p{color:#765965}
+.detail-play,.primary{background:var(--accent);color:#fff;border:0}
+.episodes-toggle{background:#f9e1e9;color:var(--accent);border:1px solid #edc7d5}
+.notice{background:#fff0f4;color:#8d294d;border-color:#eab6c8}
+.login-screen{background:radial-gradient(ellipse at 50% 12%,#f9e1e9 0%,#fdf1f5 68%)}
+.login-card{background:#fff;border-color:#efd5df;color:var(--tx);box-shadow:0 20px 65px #a63b601c}
+.login-card label{color:var(--tx)}
+.login-card input{background:#fff;color:var(--tx);border-color:#efd5df}
+.login-card input:focus{border-color:var(--accent)}
+.brand-mark{background:var(--accent);color:#fff}
+.brand span{color:var(--accent)}
+.muted,.login-card small{color:var(--dim)}
+.player-layer{background:#000}
+.player-top{background:#3a2029;color:#fff}
+.close-player{background:var(--pink);color:#542638;border-color:var(--pink)}
+/* Navegação lateral e quatro áreas no modo TV ao vivo */
+@media(min-width:701px){
+ .app-shell{display:flex;flex-direction:row;background:var(--bg)}
+ .sidebar{width:88px;height:100dvh;min-height:0;flex:0 0 88px;flex-direction:column;align-items:center;padding:18px 8px;gap:12px;border-right:1px solid #efd5df}
+ .sidebar-logo{display:grid;width:42px;height:42px;margin:0 0 12px}
+ .nav-item{width:70px;min-height:64px;flex:0 0 64px;flex-direction:column;justify-content:center;padding:5px;border-radius:12px}
+ .nav-item span{display:block;font-size:18px}
+ .nav-item small{font-size:9px;text-align:center}
+ .logout{margin-top:auto;color:var(--accent)}
+ .main-area{height:100dvh;flex:1;min-width:0;padding:0 18px 16px;overflow:hidden}
+ .topbar{display:flex;padding:14px 4px 12px}
+ .topbar h1{font-size:18px}
+ .live-layout{height:calc(100dvh - 70px);grid-template-columns:minmax(175px,19%) minmax(220px,25%) minmax(0,1fr);gap:12px;background:var(--bg)}
+ .live-categories{background:var(--mid);border:1px solid #efd5df;border-radius:12px;padding:12px}
+ .live-categories h3,.channel-panel .content-heading h2{font-size:13px;color:var(--tx)}
+ .live-categories .category{min-height:38px;margin:3px 0;padding:8px 10px;font-size:11px;border-radius:8px}
+ .channel-panel{background:#fff;border:1px solid #efd5df;border-radius:12px;padding:12px;overflow:auto}
+ .channel-panel .content-heading{position:static;margin:0 0 8px;padding:0 0 10px;background:#fff;border-bottom:1px solid #f0dce3}
+ .channel-row{min-height:42px;margin:3px 0;padding:8px 10px;border-radius:8px}
+ .channel-name{font-size:11px}
+ .live-stage{padding:12px;background:#fff;border:1px solid #efd5df;border-radius:12px;align-items:stretch;overflow:auto}
+ .epg-panel{width:100%;max-width:none;align-self:stretch;margin:0;padding:12px;border:0;background:transparent}
+ .epg-channel-title{font-size:20px}
+ .epg-item{grid-template-columns:75px minmax(0,1fr);min-height:40px;padding:7px 10px;background:#fdf1f5;border-radius:8px;margin-bottom:6px}
+ .epg-time,.epg-item strong{font-size:11px}
+ .catalog-layout{height:calc(100dvh - 70px);gap:12px;background:var(--bg)}
+ .catalog-layout .category-panel{width:clamp(175px,19%,250px)!important;border:1px solid #efd5df;border-radius:12px}
+ .content-panel{border:1px solid #efd5df;border-radius:12px}
+ .catalog-stage{background:#fff;border:1px solid #efd5df;border-radius:12px;padding:18px;overflow:auto}
+ .selected-details h2{font-size:20px}
+}
+@media(max-width:700px){
+ .sidebar{background:var(--rail)}
+ .nav-item.active{background:var(--pink);color:#542638}
+ .live-layout{background:var(--bg)}
+ .channel-panel,.content-panel{background:#fff}
+ .live-stage{background:var(--bg)}
+ .epg-panel{background:#fff}
+ .catalog-stage{background:#fff}
+}
+/* Mini player permanece acima das telas sem cobrir cabeçalhos */
+.app-shell>.mini-player{border:2px solid #fff;border-radius:10px;box-shadow:0 5px 22px #71364b35}
