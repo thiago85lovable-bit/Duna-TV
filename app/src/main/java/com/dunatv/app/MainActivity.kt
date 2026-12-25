@@ -337,7 +337,18 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     val ativo = aba == nome
                     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)
                         .background(if (ativo) Color(0xFFE58A59) else Color.Transparent, RoundedCornerShape(5.dp))
-                        .clickable { aba = nome; categoriaSelecionada = "all"; destaque = null; canalAtual = null; epg = emptyList() }
+                        .clickable {
+                            aba = nome
+                            categoriaSelecionada = "all"
+                            destaque = null
+                            canalAtual = null
+                            epg = emptyList()
+                            categorias = emptyList()
+                            conteudos = emptyList()
+                            erro = ""
+                            carregando = nome != "INÍCIO"
+                            mostrarLista = false
+                        }
                         .padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(when (nome) { "INÍCIO" -> "⌂"; "TV AO VIVO" -> "▣"; "FILMES" -> "▤"; else -> "▥" },
                             color = if (ativo) Color(0xFF241916) else Color.LightGray, fontSize = 17.sp)
