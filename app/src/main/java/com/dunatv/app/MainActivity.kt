@@ -512,9 +512,17 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     )
                     Spacer(Modifier.height(10.dp))
                     val termo = consultaPesquisa.trim()
-                    val filtrados = if (termo.isBlank()) emptyList() else resultadosPesquisa
-                        .filter { it.second.nome.contains(termo, ignoreCase = true) }
-                        .sortedWith(compareBy<Pair<String, Conteudo>> { if (it.second.nome.equals(termo, true)) 0 else 1 }.thenBy { it.second.nome })
+                    val termoNormalizado = normalizarBusca(termo)
+                    val filtrados = if (termoNormalizado.isBlank()) emptyList() else resultadosPesquisa
+                        .filter { normalizarBusca(it.second.nome).contains(termoNormalizado) }
+                        .sortedWith(compareBy<Pair<String, Conteudo>> {
+                            val nome = normalizarBusca(it.second.nome)
+                            when {
+                                nome == termoNormalizado -> 0
+                                nome.startsWith(termoNormalizado) -> 1
+                                else -> 2
+                            }
+                        }.thenBy { it.second.nome })
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(if (termo.isBlank()) "BUSQUE EM TODO O CATÁLOGO" else "${filtrados.size} RESULTADOS",
                             color = Dourado, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -851,6 +859,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         error = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("DUNA TV", color = Dourado, fontSize = 12.sp) } }
                     )
                     Button(
+                        enabled = aba != "SÉRIES" || episodios.isNotEmpty(),
                         onClick = {
                             if (aba == "SÉRIES") {
                                 val ep = episodios.firstOrNull { it.temporada == temporadaAtiva } ?: episodios.firstOrNull()
@@ -1477,6 +1486,11 @@ private fun lerEpisodios(json: JSONObject): List<Episodio> {
     }
     return resultado
 }
+
+private fun normalizarBusca(valor: String): String =
+    java.text.Normalizer.normalize(valor, java.text.Normalizer.Form.NFD)
+        .replace("\\p{Mn}+".toRegex(), "")
+        .lowercase(java.util.Locale.ROOT)
 
 private fun enc(valor: String): String = URLEncoder.encode(valor, "UTF-8")
 
