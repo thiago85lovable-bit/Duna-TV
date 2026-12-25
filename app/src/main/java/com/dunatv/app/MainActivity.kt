@@ -198,6 +198,9 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     var episodios by remember { mutableStateOf(emptyList<Episodio>()) }
     var carregandoEpisodios by remember { mutableStateOf(false) }
     var erroEpisodios by remember { mutableStateOf("") }
+    var temporadaAtiva by remember { mutableStateOf("") }
+    var mostrarEpisodiosPlayer by remember { mutableStateOf(false) }
+    var menuTemporadasAberto by remember { mutableStateOf(false) }
     var descricaoDetalhe by remember { mutableStateOf("") }
     var generoDetalhe by remember { mutableStateOf("") }
     var anoDetalhe by remember { mutableStateOf("") }
@@ -346,6 +349,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                 if (requisicaoEpisodios == requisicaoAtual && itemSelecionado?.id == item.id) {
                     episodios = lista
                     erroEpisodios = falha
+                    if (lista.isNotEmpty()) temporadaAtiva = lista.first().temporada
                     descricaoDetalhe = descricao
                     generoDetalhe = genero
                     anoDetalhe = ano
@@ -556,14 +560,47 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     onTelaCheia = { telaCheiaAtiva = false },
                     onFechar = { telaCheiaAtiva = false }
                 )
-                if (aba == "SÉRIES" && serieSelecionada != null) {
-                    TextButton(
-                        onClick = { itemSelecionado = serieSelecionada },
-                        modifier = Modifier.align(Alignment.Center),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                    ) {
-                        Text("⌃", color = Color(0xFF3A2029).copy(alpha = 0.72f), fontSize = 38.sp,
-                            fontWeight = FontWeight.Light)
+                if (aba == "SÉRIES" && serieSelecionada != null && episodios.isNotEmpty()) {
+                    Box(Modifier.align(Alignment.TopEnd).padding(14.dp)) {
+                        Button(onClick = { mostrarEpisodiosPlayer = !mostrarEpisodiosPlayer },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xDD3A2029)),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+                            Text(if (mostrarEpisodiosPlayer) "✕ FECHAR" else "☰ EPISÓDIOS", color = Color.White, fontSize = 12.sp)
+                        }
+                    }
+                    if (mostrarEpisodiosPlayer) {
+                        Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(300.dp)
+                            .background(Color(0xF2FDF1F5), RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)).padding(12.dp)) {
+                            Text("EPISÓDIOS", color = Dourado, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(10.dp))
+                            Box {
+                                OutlinedButton(onClick = { menuTemporadasAberto = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("$temporadaAtiva  ▾", color = Color(0xFF3A2029), fontSize = 12.sp)
+                                }
+                                DropdownMenu(expanded = menuTemporadasAberto, onDismissRequest = { menuTemporadasAberto = false }) {
+                                    episodios.map { it.temporada }.distinct().forEach { temporada ->
+                                        DropdownMenuItem(text = { Text(temporada) }, onClick = {
+                                            temporadaAtiva = temporada; menuTemporadasAberto = false
+                                        })
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text("Escolha um episódio", color = Color(0xFF3A2029), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(6.dp))
+                            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(episodios.filter { it.temporada == temporadaAtiva }) { ep ->
+                                    Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(8.dp)).clickable {
+                                        reproducao = "${ep.temporada} • ${ep.nome}" to "$SERVIDOR/series/${enc(usuario)}/${enc(senha)}/${ep.id}.${ep.extensao.ifBlank { "mp4" }}"
+                                        mostrarEpisodiosPlayer = false
+                                    }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("▶", color = Dourado, fontSize = 14.sp)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(ep.nome, color = Color(0xFF3A2029), fontSize = 11.sp, maxLines = 2)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -623,10 +660,6 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     itemSelecionado?.let { item ->
         BackHandler { itemSelecionado = null }
         val temporadas = episodios.map { it.temporada }.distinct()
-        var temporadaAtiva by remember(item.id) { mutableStateOf("") }
-        LaunchedEffect(temporadas) {
-            if (temporadaAtiva.isBlank() && temporadas.isNotEmpty()) temporadaAtiva = temporadas.first()
-        }
         Dialog(
             onDismissRequest = { itemSelecionado = null },
             properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -700,21 +733,15 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     }
                     if (aba == "SÉRIES") {
                         if (temporadas.isNotEmpty()) {
-                            Row(
-                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                temporadas.forEach { temporada ->
-                                    val ativa = temporada == temporadaAtiva
-                                    Surface(
-                                        color = if (ativa) Dourado else Color(0xFFF9E1E9),
-                                        shape = RoundedCornerShape(18.dp),
-                                        modifier = Modifier.clickable { temporadaAtiva = temporada }
-                                    ) {
-                                        Text(temporada,
-                                            color = if (ativa) Color.White else Dourado,
-                                            fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp))
+                            Box {
+                                OutlinedButton(onClick = { menuTemporadasAberto = true }) {
+                                    Text("${temporadaAtiva.ifBlank { temporadas.firstOrNull().orEmpty() }}  ▾", color = Color(0xFF3A2029), fontSize = 11.sp)
+                                }
+                                DropdownMenu(expanded = menuTemporadasAberto, onDismissRequest = { menuTemporadasAberto = false }) {
+                                    temporadas.forEach { temporada ->
+                                        DropdownMenuItem(text = { Text(temporada) }, onClick = {
+                                            temporadaAtiva = temporada; menuTemporadasAberto = false
+                                        })
                                     }
                                 }
                             }
