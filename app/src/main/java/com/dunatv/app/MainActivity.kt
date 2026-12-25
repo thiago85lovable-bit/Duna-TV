@@ -465,7 +465,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     }
 
     MaterialTheme {
-        Row(Modifier.fillMaxSize().background(Color(0xFFFDF1F5)).alpha(if (telaCheiaAtiva) 0f else 1f)) {
+        Row(Modifier.fillMaxSize().background(Color(0xFFFDF1F5)).alpha(if (telaCheiaAtiva || itemSelecionado != null) 0f else 1f)) {
             Column(Modifier.width(58.dp).fillMaxHeight().background(Color(0xFFF9E1E9)).padding(vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("D", color = Dourado, fontSize = 24.sp, fontWeight = FontWeight.Black)
