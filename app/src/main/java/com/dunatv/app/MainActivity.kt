@@ -313,6 +313,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     var generoDetalhe by remember { mutableStateOf("") }
     var anoDetalhe by remember { mutableStateOf("") }
     var notaDetalhe by remember { mutableStateOf("") }
+    var elencoDetalhe by remember { mutableStateOf("") }
     var requisicaoEpisodios by remember { mutableIntStateOf(0) }
     var reproducao by remember { mutableStateOf<Pair<String, String>?>(null) }
     var telaCheiaAtiva by remember { mutableStateOf(false) }
@@ -555,6 +556,17 @@ private fun TelaCatalogo(usuario: String, senha: String) {
         reproducao = "${ep.temporada} • ${ep.nome}" to url
         if (abrirTelaCheia) telaCheiaAtiva = true
     }
+    fun voltarDoPlayer() {
+        if (aba == "TV AO VIVO") {
+            telaCheiaAtiva = false
+            mostrarCanaisPlayer = false
+            playerCompartilhado.playWhenReady = true
+            if (playerCompartilhado.playbackState == Player.STATE_IDLE) playerCompartilhado.prepare()
+        } else {
+            pararReproducao()
+        }
+    }
+
     fun pararReproducao() {
         playerCompartilhado.stop()
         playerCompartilhado.clearMediaItems()
@@ -650,6 +662,38 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                 .map { Conteudo(it.conteudoId, it.titulo, it.imagem) }
             carregando = false
             erro = ""
+        } else if (abaSolicitada == "NOVELAS") {
+            categorias = emptyList()
+            conteudos = emptyList()
+            carregando = true
+            erro = ""
+            thread(name = "duna-novelas") {
+                var cats = emptyList<Categoria>()
+                var items = emptyList<Conteudo>()
+                var falha = ""
+                try {
+                    val respostaCategorias = JSONArray(chamadaXtream(usuario, senha, "get_series_categories"))
+                    cats = lerCategoriasNovelas(respostaCategorias)
+                    val ids = if (categoriaSolicitada == "all") cats.map { it.id }
+                        else cats.filter { it.id == categoriaSolicitada }.map { it.id }
+                    val encontrados = mutableListOf<Conteudo>()
+                    ids.forEach { id ->
+                        val respostaSeries = JSONArray(chamadaXtream(usuario, senha, "get_series", mapOf("category_id" to id)))
+                        encontrados.addAll(lerConteudos(respostaSeries, "SÉRIES"))
+                    }
+                    items = encontrados.distinctBy { it.id }
+                } catch (_: Exception) {
+                    falha = "Não foi possível carregar as novelas. Tente novamente."
+                }
+                contexto.mainExecutor.execute {
+                    if (aba == "NOVELAS" && categoriaSelecionada == categoriaSolicitada) {
+                        categorias = cats
+                        conteudos = items
+                        erro = falha
+                        carregando = false
+                    }
+                }
+            }
         } else if (abaSolicitada == "INÍCIO" || abaSolicitada == "FAVORITOS" || abaSolicitada == "DOWNLOADS") {
             categorias = emptyList()
             conteudos = emptyList()
@@ -728,7 +772,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
         }
     }
 
-    fun abrirConteudo(item: Conteudo, modulo: String = aba) {
+    fun abrirConteudo(item: Conteudo, modulo: String = if (aba == "NOVELAS") "SÉRIES" else aba) {
         // Entrar nos detalhes de qualquer filme/série encerra o conteúdo anterior imediatamente.
         pararReproducao()
         itemSelecionado = item
@@ -737,6 +781,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
         generoDetalhe = ""
         anoDetalhe = ""
         notaDetalhe = ""
+        elencoDetalhe = ""
         episodios = emptyList()
         erroEpisodios = ""
         carregandoEpisodios = true
@@ -750,6 +795,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             var genero = ""
             var ano = ""
             var nota = ""
+            var elenco = ""
             try {
                 val resposta = if (modulo == "SÉRIES") {
                     JSONObject(chamadaXtream(usuario, senha, "get_series_info", mapOf("series_id" to item.id)))
@@ -761,6 +807,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                 genero = info?.optString("genre").orEmpty()
                 ano = info?.optString("releaseDate").orEmpty().ifBlank { info?.optString("year").orEmpty() }
                 nota = info?.optString("rating").orEmpty()
+                elenco = info?.optString("cast").orEmpty().ifBlank { info?.optString("actors").orEmpty() }
                 if (modulo == "SÉRIES") {
                     lista = lerEpisodios(resposta)
                     if (lista.isEmpty()) falha = "Não foram encontrados episódios para esta série."
@@ -777,6 +824,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     generoDetalhe = genero
                     anoDetalhe = ano
                     notaDetalhe = nota
+                    elencoDetalhe = elenco
                     carregandoEpisodios = false
                 }
             }
@@ -792,7 +840,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             Column(Modifier.width(64.dp).fillMaxHeight().background(Color(0xFFF9E1E9)).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("D", color = Dourado, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                listOf("PESQUISA", "TV AO VIVO", "FILMES", "SÉRIES", "FAVORITOS", "DOWNLOADS").forEach { nome ->
+                listOf("PESQUISA", "TV AO VIVO", "FILMES", "SÉRIES", "NOVELAS", "FAVORITOS", "DOWNLOADS").forEach { nome ->
                     val ativo = aba == nome
                     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)
                         .background(if (ativo) Color(0xFFF4AEC3) else Color.Transparent, RoundedCornerShape(5.dp))
@@ -811,9 +859,9 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             mostrarLista = false
                         }
                         .padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(when (nome) { "PESQUISA" -> "⌕"; "TV AO VIVO" -> "▣"; "FILMES" -> "▤"; "SÉRIES" -> "▥"; "FAVORITOS" -> "♥"; else -> "↓" },
+                        Text(when (nome) { "PESQUISA" -> "⌕"; "TV AO VIVO" -> "▣"; "FILMES" -> "▤"; "SÉRIES" -> "▥"; "NOVELAS" -> "♡"; "FAVORITOS" -> "♥"; else -> "↓" },
                             color = if (ativo) Color(0xFF3A2029) else Color(0xFF8A6672), fontSize = 15.sp)
-                        Text(when (nome) { "PESQUISA" -> "Buscar"; "TV AO VIVO" -> "Ao vivo"; "FILMES" -> "Filmes"; "SÉRIES" -> "Séries"; "FAVORITOS" -> "Favoritos"; else -> "Downloads" },
+                        Text(when (nome) { "PESQUISA" -> "Buscar"; "TV AO VIVO" -> "Ao vivo"; "FILMES" -> "Filmes"; "SÉRIES" -> "Séries"; "NOVELAS" -> "Novelas"; "FAVORITOS" -> "Favoritos"; else -> "Downloads" },
                             color = if (ativo) Color(0xFF3A2029) else Color(0xFF8A6672), fontSize = 7.sp, maxLines = 1)
                     }
                 }
@@ -1153,10 +1201,10 @@ private fun TelaCatalogo(usuario: String, senha: String) {
         }
     }
 
-    BackHandler(telaCheiaAtiva) { pararReproducao() }
+    BackHandler(telaCheiaAtiva) { voltarDoPlayer() }
     if (telaCheiaAtiva && reproducao != null) {
         Dialog(
-            onDismissRequest = { pararReproducao() },
+            onDismissRequest = { voltarDoPlayer() },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
         ) {
             Box(Modifier.fillMaxSize()) {
@@ -1165,8 +1213,8 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     player = playerCompartilhado,
                     modifier = Modifier.fillMaxSize(),
                     telaCheia = true,
-                    onTelaCheia = { pararReproducao() },
-                    onFechar = { pararReproducao() },
+                    onTelaCheia = { voltarDoPlayer() },
+                    onFechar = { voltarDoPlayer() },
                     tvAoVivo = aba == "TV AO VIVO",
                     programaAtual = if (aba == "TV AO VIVO") epg.firstOrNull()?.titulo.orEmpty() else "",
                     programaProximo = if (aba == "TV AO VIVO") epg.getOrNull(1)?.titulo.orEmpty() else "",
@@ -1435,10 +1483,17 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         color = Color(0xFF3A2029),
                         fontSize = 11.sp,
                         lineHeight = 15.sp,
-                        modifier = Modifier.weight(if (aba == "SÉRIES") 0.34f else 1f)
+                        modifier = Modifier.weight(if (moduloDetalhe == "SÉRIES") 0.25f else 0.62f)
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
                     )
+                    if (elencoDetalhe.isNotBlank()) {
+                        Text("ELENCO", color = Dourado, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(elencoDetalhe, color = Color(0xFF3A2029), fontSize = 10.sp,
+                            lineHeight = 14.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth().weight(if (moduloDetalhe == "SÉRIES") 0.14f else 0.24f)
+                                .verticalScroll(rememberScrollState()))
+                    }
 
                     val favoritoDetalhe = favoritos.any { it.modulo == moduloDetalhe && it.conteudo.id == item.id }
                     Row(
@@ -1889,27 +1944,18 @@ private fun PlayerDuna(
                             .padding(horizontal = 20.dp, vertical = 14.dp)
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Row(
-                                Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Start
-                            ) {
-                                if (logoCanal.isNotBlank()) {
-                                    SubcomposeAsyncImage(
-                                        model = logoCanal, contentDescription = "Logo do canal",
-                                        modifier = Modifier.size(54.dp).background(Color(0x0DFFFFFF), RoundedCornerShape(7.dp)).padding(4.dp),
-                                        contentScale = ContentScale.Fit
-                                    )
-                                    Spacer(Modifier.width(9.dp))
-                                }
-                                Text(titulo, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            if (logoCanal.isNotBlank()) {
+                                SubcomposeAsyncImage(
+                                    model = logoCanal, contentDescription = "Logo do canal",
+                                    modifier = Modifier.size(54.dp).background(Color(0x0DFFFFFF), RoundedCornerShape(7.dp)).padding(4.dp),
+                                    contentScale = ContentScale.Fit
+                                )
+                            } else Spacer(Modifier.width(54.dp))
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(titulo, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text("● AO VIVO", color = Color(0xFFEF4444), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                Text("● AO VIVO", color = Color(0xFFEF4444), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                                Text(agoraTexto, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            }
+                            Text(agoraTexto, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(Modifier.height(12.dp))
                         Text("PROGRAMA ATUAL", color = Color(0xFFB7C0BB), fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -2329,17 +2375,35 @@ private fun chamadaXtream(
     }
 }
 
+private fun normalizarNomeCategoria(nomeOriginal: String): String {
+    var nome = nomeOriginal.trim()
+    val prefixo = Regex("(?i)^(?:FILMES?|S[ÉE]RIES|C[ÉE]LULAS|NOVELAS)\\s*(?:\\|\\s*|[-:–]\\s*|\\s+)")
+    while (prefixo.containsMatchIn(nome)) nome = nome.replaceFirst(prefixo, "").trim()
+    nome = nome.replace(Regex("(?i)\\s*\\|\\s*(?:FILMES?|S[ÉE]RIES|C[ÉE]LULAS|NOVELAS)\\s*$"), "").trim()
+    return nome.trim('|', ' ', '-', ':', '–')
+}
+
 private fun lerCategorias(json: JSONArray): List<Categoria> {
     val lista = mutableListOf<Categoria>()
     for (i in 0 until json.length()) {
         val obj = json.optJSONObject(i) ?: continue
         val id = obj.optString("category_id")
-        val nomeOriginal = obj.optString("category_name").trim()
-        val nome = nomeOriginal.replace(
-            Regex("^(?i)(FILMES|S[ÉE]RIES)\\s*\\|\\s*"),
-            ""
-        ).trim()
+        val nome = normalizarNomeCategoria(obj.optString("category_name"))
         if (id.isNotBlank() && nome.isNotBlank()) lista.add(Categoria(id, nome))
+    }
+    return lista
+}
+
+private fun lerCategoriasNovelas(json: JSONArray): List<Categoria> {
+    val lista = mutableListOf<Categoria>()
+    for (i in 0 until json.length()) {
+        val obj = json.optJSONObject(i) ?: continue
+        val id = obj.optString("category_id")
+        val original = obj.optString("category_name").trim()
+        if (normalizarBusca(original).contains("novel")) {
+            val nome = normalizarNomeCategoria(original)
+            if (id.isNotBlank() && nome.isNotBlank()) lista.add(Categoria(id, nome))
+        }
     }
     return lista
 }
