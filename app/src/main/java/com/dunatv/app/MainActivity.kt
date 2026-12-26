@@ -1789,13 +1789,11 @@ private fun PlayerDuna(
                 audioManager.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         ) }
         var proporcao by remember { mutableIntStateOf(0) }
-        val nomesProporcao = listOf("Ajustar", "Preencher", "Esticar", "16:9", "4:3")
+        val nomesProporcao = listOf("Original", "Zoom", "Esticar")
         val modosProporcao = listOf(
             AspectRatioFrameLayout.RESIZE_MODE_FIT,
             AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
-            AspectRatioFrameLayout.RESIZE_MODE_FIT,
-            AspectRatioFrameLayout.RESIZE_MODE_FIT,
-            AspectRatioFrameLayout.RESIZE_MODE_FIT
+            AspectRatioFrameLayout.RESIZE_MODE_FILL
         )
 
         DisposableEffect(dialogWindow) {
@@ -1889,13 +1887,16 @@ private fun PlayerDuna(
                                     modifier = Modifier.size(54.dp).background(Color(0x0DFFFFFF), RoundedCornerShape(7.dp)).padding(4.dp),
                                     contentScale = ContentScale.Fit
                                 )
-                                Spacer(Modifier.width(12.dp))
-                            }
-                            Column(Modifier.weight(1f)) {
+                            } else Spacer(Modifier.width(54.dp))
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(titulo, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                Text("AO VIVO", color = Color(0xFFEF4444), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("● AO VIVO", color = Color(0xFFEF4444), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
-                            Text(agoraTexto, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(agoraTexto, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text("‹", color = Color.White, fontSize = 30.sp, lineHeight = 30.sp,
+                                    modifier = Modifier.clickable { onFechar?.invoke() ?: onTelaCheia() })
+                            }
                         }
                         Spacer(Modifier.height(12.dp))
                         Text("PROGRAMA ATUAL", color = Color(0xFFB7C0BB), fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -1909,6 +1910,14 @@ private fun PlayerDuna(
                             color = Color(0xFFD6AD62),
                             trackColor = Color(0x55FFFFFF)
                         )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            Text(
+                                "Tela: ${nomesProporcao[proporcao]}",
+                                color = Color(0xFFD6AD62), fontSize = 11.sp, fontWeight = FontWeight.Medium,
+                                modifier = Modifier.clickable { proporcao = (proporcao + 1) % nomesProporcao.size }
+                                    .padding(horizontal = 7.dp, vertical = 4.dp)
+                            )
+                        }
                         if (proximos.isNotEmpty()) {
                             Spacer(Modifier.height(10.dp))
                             Text("A SEGUIR", color = Color(0xFFB7C0BB), fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -2104,6 +2113,33 @@ private fun carregarEpgXmltv(
     epgChannelId: String,
     streamId: String
 ): List<ProgramaEpg> {
+    // Prioriza o EPG da API Xtream: os timestamps evitam diferenças de fuso/horário.
+    try {
+        val resposta = JSONObject(chamadaXtream(usuario, senha, "get_short_epg",
+            mapOf("stream_id" to streamId, "limit" to "20")))
+        val lista = resposta.optJSONArray("epg_listings")
+        if (lista != null && lista.length() > 0) {
+            val programas = mutableListOf<ProgramaEpg>()
+            for (i in 0 until lista.length()) {
+                val item = lista.optJSONObject(i) ?: continue
+                fun timestamp(chave: String, dataChave: String): Long {
+                    val bruto = item.optString(chave).toLongOrNull() ?: 0L
+                    val ms = if (bruto in 1L..9999999999L) bruto * 1000L else bruto
+                    return ms.takeIf { it > 0L } ?: timestampXtream(item.optString(dataChave))
+                }
+                val inicioMs = timestamp("start_timestamp", "start")
+                val fimMs = timestamp("stop_timestamp", "end")
+                val titulo = decodificarTextoEpg(item.optString("title")).trim()
+                if (titulo.isNotBlank() && inicioMs > 0L && fimMs > inicioMs) {
+                    programas.add(ProgramaEpg(titulo, horarioTimestamp(inicioMs), horarioTimestamp(fimMs),
+                        decodificarTextoEpg(item.optString("description")).trim(), inicioMs, fimMs))
+                }
+            }
+            if (programas.isNotEmpty()) return programas.sortedBy { it.inicioMs }
+        }
+    } catch (_: Exception) { }
+
+    // Fallback XMLTV usando o identificador EPG informado pelo provedor.
     val url = URL("$SERVIDOR/xmltv.php?username=${enc(usuario)}&password=${enc(senha)}")
     val conexao = (url.openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
@@ -2118,51 +2154,65 @@ private fun carregarEpgXmltv(
         val idsAceitos = setOf(epgChannelId, streamId).filter { it.isNotBlank() }.toSet()
         val programas = mutableListOf<ProgramaEpg>()
         var evento = parser.eventType
-        var canal = ""
-        var inicio = ""
-        var fim = ""
-        var titulo = ""
-        var descricao = ""
-        while (evento != org.xmlpull.v1.XmlPullParser.END_DOCUMENT && programas.size < 12) {
+        var canal = ""; var inicio = ""; var fim = ""; var titulo = ""; var descricao = ""
+        while (evento != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
             when (evento) {
                 org.xmlpull.v1.XmlPullParser.START_TAG -> when (parser.name) {
                     "programme" -> {
                         canal = parser.getAttributeValue(null, "channel").orEmpty()
                         inicio = parser.getAttributeValue(null, "start").orEmpty()
                         fim = parser.getAttributeValue(null, "stop").orEmpty()
-                        titulo = ""
-                        descricao = ""
+                        titulo = ""; descricao = ""
                     }
                     "title" -> if (canal in idsAceitos) titulo = parser.nextText().trim()
                     "desc" -> if (canal in idsAceitos) descricao = parser.nextText().trim()
                 }
                 org.xmlpull.v1.XmlPullParser.END_TAG -> if (parser.name == "programme" &&
                     canal in idsAceitos && titulo.isNotBlank()) {
-                    programas.add(ProgramaEpg(titulo, horarioXmltv(inicio), horarioXmltv(fim), descricao, timestampXmltv(inicio), timestampXmltv(fim)))
+                    val inicioMs = timestampXmltv(inicio); val fimMs = timestampXmltv(fim)
+                    if (inicioMs > 0L && fimMs > inicioMs) {
+                        programas.add(ProgramaEpg(titulo, horarioTimestamp(inicioMs), horarioTimestamp(fimMs),
+                            descricao, inicioMs, fimMs))
+                    }
                 }
             }
             evento = parser.next()
         }
-        return programas
-    } finally {
-        conexao.disconnect()
-    }
+        return programas.sortedBy { it.inicioMs }
+    } finally { conexao.disconnect() }
 }
 
-private fun timestampXmltv(valor: String): Long = try {
-    val formato = java.text.SimpleDateFormat("yyyyMMddHHmmss Z", java.util.Locale.US)
+private fun decodificarTextoEpg(valor: String): String {
+    if (valor.isBlank()) return ""
+    return try {
+        String(android.util.Base64.decode(valor, android.util.Base64.DEFAULT), Charsets.UTF_8)
+            .takeIf { it.isNotBlank() } ?: valor
+    } catch (_: Exception) { valor }
+}
+
+private fun timestampXtream(valor: String): Long = try {
+    val formato = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+    formato.timeZone = java.util.TimeZone.getDefault()
     formato.parse(valor.trim())?.time ?: 0L
 } catch (_: Exception) { 0L }
 
-private fun horarioXmltv(valor: String): String {
-    return try {
-        val formatoEntrada = java.text.SimpleDateFormat("yyyyMMddHHmmss Z", java.util.Locale.US)
-        val data = formatoEntrada.parse(valor.trim())
-            ?: return valor.takeIf { it.length >= 12 }?.substring(8, 12)?.let { "${it.substring(0, 2)}:${it.substring(2, 4)}" }.orEmpty()
-        java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(data)
-    } catch (_: Exception) {
-        valor.takeIf { it.length >= 12 }?.substring(8, 12)?.let { "${it.substring(0, 2)}:${it.substring(2, 4)}" }.orEmpty()
+private fun horarioTimestamp(valor: Long): String =
+    java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(valor))
+
+private fun timestampXmltv(valor: String): Long = try {
+    val match = Regex("^(\\d{14})(?:\\s*([+-]\\d{4}))?$").find(valor.trim()) ?: return 0L
+    val zona = match.groupValues[2]
+    val formato = java.text.SimpleDateFormat("yyyyMMddHHmmss", java.util.Locale.US).apply {
+        isLenient = false
+        timeZone = if (zona.isBlank()) java.util.TimeZone.getDefault()
+            else java.util.TimeZone.getTimeZone("GMT${zona.substring(0, 3)}:${zona.substring(3, 5)}")
     }
+    formato.parse(match.groupValues[1])?.time ?: 0L
+} catch (_: Exception) { 0L }
+
+private fun horarioXmltv(valor: String): String {
+    val timestamp = timestampXmltv(valor)
+    return if (timestamp > 0L) horarioTimestamp(timestamp) else ""
 }
 
 @Composable
