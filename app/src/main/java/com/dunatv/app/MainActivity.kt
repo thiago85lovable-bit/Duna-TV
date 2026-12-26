@@ -2377,7 +2377,7 @@ private fun chamadaXtream(
 
 private fun normalizarNomeCategoria(nomeOriginal: String): String {
     var nome = nomeOriginal.trim()
-    val prefixo = Regex("(?i)^(?:FILMES?|S[ÉE]RIES|C[ÉE]LULAS|NOVELAS)\\s*(?:\\|\\s*|[-:–]\\s*|\\s+)")
+    val prefixo = Regex("(?i)^(?:FILMES?|S[ÉE]RIES|C[ÉE]LULAS|NOVELAS)(?:\\s*\\|\\s*|\\s*[-:–]\\s*|\\s+)")
     while (prefixo.containsMatchIn(nome)) nome = nome.replaceFirst(prefixo, "").trim()
     nome = nome.replace(Regex("(?i)\\s*\\|\\s*(?:FILMES?|S[ÉE]RIES|C[ÉE]LULAS|NOVELAS)\\s*$"), "").trim()
     return nome.trim('|', ' ', '-', ':', '–')
