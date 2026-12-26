@@ -1247,14 +1247,16 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             if (pos > 0L) salvarHistorico(h.copy(posicao = pos, duracao = dur))
                         }
                     },
-                    onProximoEpisodio = {
-                        val serie = serieSelecionada
-                        val atualId = historicoAtual?.episodioId
-                        val indice = episodios.indexOfFirst { it.id == atualId }
-                        if (serie != null && indice >= 0 && indice + 1 < episodios.size) {
-                            iniciarEpisodio(serie, episodios[indice + 1], true)
+                    onProximoEpisodio = if (serieSelecionada != null) {
+                        {
+                            val serie = serieSelecionada
+                            val atualId = historicoAtual?.episodioId
+                            val indice = episodios.indexOfFirst { it.id == atualId }
+                            if (serie != null && indice >= 0 && indice + 1 < episodios.size) {
+                                iniciarEpisodio(serie, episodios[indice + 1], true)
+                            }
                         }
-                    }
+                    } else null
                 )
                 if (aba == "TV AO VIVO") {
                     if (mostrarCanaisPlayer) {
@@ -1956,6 +1958,9 @@ private fun PlayerDuna(
                     } else 0f
                 } ?: 0f
                 Box(Modifier.fillMaxSize()) {
+                    if (!controlesVisiveis) {
+                        Box(Modifier.fillMaxSize().clickable { controlesVisiveis = true })
+                    } else {
                     Text(
                         "‹",
                         color = Color.White,
@@ -2025,6 +2030,7 @@ private fun PlayerDuna(
                                 )
                             }
                         }
+                    }
                     }
                 }
                 return
