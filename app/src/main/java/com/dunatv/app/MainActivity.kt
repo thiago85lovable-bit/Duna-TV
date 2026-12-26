@@ -563,7 +563,13 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             playerCompartilhado.playWhenReady = true
             if (playerCompartilhado.playbackState == Player.STATE_IDLE) playerCompartilhado.prepare()
         } else {
-            pararReproducao()
+            playerCompartilhado.stop()
+            playerCompartilhado.clearMediaItems()
+            historicoAtual = null
+            posicaoInicialPendente = 0L
+            reproducao = null
+            telaCheiaAtiva = false
+            mostrarEpisodiosPlayer = false
         }
     }
 
