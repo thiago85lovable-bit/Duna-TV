@@ -994,7 +994,6 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                                     )
                                     Spacer(Modifier.height(5.dp))
                                     Text(item.nome, color = Color(0xFF3A2029), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                    Text(modulo, color = Dourado, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -1873,6 +1872,15 @@ private fun PlayerDuna(
                     } else 0f
                 } ?: 0f
                 Box(Modifier.fillMaxSize()) {
+                    Text(
+                        "‹",
+                        color = Color.White,
+                        fontSize = 34.sp,
+                        lineHeight = 34.sp,
+                        modifier = Modifier.align(Alignment.TopStart)
+                            .padding(start = 18.dp, top = 10.dp)
+                            .clickable { onFechar?.invoke() ?: onTelaCheia() }
+                    )
                     Column(
                         Modifier.align(Alignment.BottomCenter)
                             .fillMaxWidth()
@@ -1881,21 +1889,26 @@ private fun PlayerDuna(
                             .padding(horizontal = 20.dp, vertical = 14.dp)
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            if (logoCanal.isNotBlank()) {
-                                SubcomposeAsyncImage(
-                                    model = logoCanal, contentDescription = "Logo do canal",
-                                    modifier = Modifier.size(54.dp).background(Color(0x0DFFFFFF), RoundedCornerShape(7.dp)).padding(4.dp),
-                                    contentScale = ContentScale.Fit
-                                )
-                            } else Spacer(Modifier.width(54.dp))
-                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(titulo, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                Text("● AO VIVO", color = Color(0xFFEF4444), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Row(
+                                Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Start
+                            ) {
+                                if (logoCanal.isNotBlank()) {
+                                    SubcomposeAsyncImage(
+                                        model = logoCanal, contentDescription = "Logo do canal",
+                                        modifier = Modifier.size(54.dp).background(Color(0x0DFFFFFF), RoundedCornerShape(7.dp)).padding(4.dp),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                    Spacer(Modifier.width(9.dp))
+                                }
+                                Text(titulo, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
-                            Column(horizontalAlignment = Alignment.End) {
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                Text("● AO VIVO", color = Color(0xFFEF4444), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                                 Text(agoraTexto, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                Text("‹", color = Color.White, fontSize = 30.sp, lineHeight = 30.sp,
-                                    modifier = Modifier.clickable { onFechar?.invoke() ?: onTelaCheia() })
                             }
                         }
                         Spacer(Modifier.height(12.dp))
@@ -1910,13 +1923,19 @@ private fun PlayerDuna(
                             color = Color(0xFFD6AD62),
                             trackColor = Color(0x55FFFFFF)
                         )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                proporcao = (proporcao + 1) % nomesProporcao.size
+                            }.padding(start = 7.dp, end = 0.dp, top = 4.dp, bottom = 2.dp),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
                                 "Tela: ${nomesProporcao[proporcao]}",
-                                color = Color(0xFFD6AD62), fontSize = 11.sp, fontWeight = FontWeight.Medium,
-                                modifier = Modifier.clickable { proporcao = (proporcao + 1) % nomesProporcao.size }
-                                    .padding(horizontal = 7.dp, vertical = 4.dp)
+                                color = Color(0xFFD6AD62), fontSize = 11.sp, fontWeight = FontWeight.Medium
                             )
+                            Spacer(Modifier.width(5.dp))
+                            Text("⛶", color = Color(0xFFD6AD62), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         }
                         if (proximos.isNotEmpty()) {
                             Spacer(Modifier.height(10.dp))
@@ -2345,4 +2364,3 @@ private fun campoCores() = OutlinedTextFieldDefaults.colors(
     unfocusedLabelColor = Color(0xFF8A6672),
     cursorColor = Dourado
 )
-
