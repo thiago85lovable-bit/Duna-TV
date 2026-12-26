@@ -1,9 +1,6 @@
 name: Compilar Duna TV
 
 on:
-  push:
-    branches:
-      - apk-ajustes-player
   workflow_dispatch:
 
 permissions:
