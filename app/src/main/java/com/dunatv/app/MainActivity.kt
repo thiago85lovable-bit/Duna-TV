@@ -1076,10 +1076,10 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                 Column(Modifier.weight(0.70f).fillMaxHeight().background(Color(0xFFFDF1F5)).padding(0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (reproducao != null && !telaCheiaAtiva) {
                         MiniPlayerCanal(reproducao!!.first, playerCompartilhado,
-                            modifier = Modifier.fillMaxWidth().aspectRatio(2.05f),
+                            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
                             onTelaCheia = { telaCheiaAtiva = true })
                     } else if (reproducao == null) {
-                        Box(Modifier.fillMaxWidth().aspectRatio(2.05f).background(Color.Black), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black), contentAlignment = Alignment.Center) {
                             Text("Escolha um canal", color = Color(0xFF8A6672), fontSize = 11.sp)
                         }
                     }
