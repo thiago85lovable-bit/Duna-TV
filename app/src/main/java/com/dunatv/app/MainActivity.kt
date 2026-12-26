@@ -330,7 +330,13 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     val atividade = contexto as? MainActivity
     DisposableEffect(reproducao) {
         atividade?.reproduzindoAtivo = reproducao != null
-        onDispose { atividade?.reproduzindoAtivo = false }
+        val janela = atividade?.window
+        if (reproducao != null) janela?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else janela?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose {
+            atividade?.reproduzindoAtivo = false
+            janela?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
     }
     val preferenciasCatalogo = remember(contexto) { contexto.getSharedPreferences("duna_catalogo_cache", android.content.Context.MODE_PRIVATE) }
     val cacheCategorias = remember(contexto) {
@@ -730,7 +736,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                 carregando = true
                 erro = ""
             }
-            val chaveAtualizacao = "atualizado:$abaSolicitada"
+            val chaveAtualizacao = "atualizado:$abaSolicitada:v2"
             val cacheVencido = System.currentTimeMillis() - preferenciasCatalogo.getLong(chaveAtualizacao, 0L) > 6L * 60L * 60L * 1000L
             if (itemsEmCache == null || catsEmCache == null || cacheVencido) {
                 thread {
@@ -750,7 +756,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         }
                         val futureCats = if (catsEmCache == null || cacheVencido) {
                             java.util.concurrent.CompletableFuture.supplyAsync {
-                                lerCategorias(JSONArray(chamadaXtream(usuario, senha, categoriaAction)))
+                                lerCategorias(JSONArray(chamadaXtream(usuario, senha, categoriaAction)), preservarNomeOriginal = abaSolicitada == "TV AO VIVO")
                             }
                         } else null
                         val futureItems = if (itemsEmCache == null || cacheVencido) {
@@ -1239,6 +1245,14 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     onProgress = { pos, dur ->
                         historicoAtual?.let { h ->
                             if (pos > 0L) salvarHistorico(h.copy(posicao = pos, duracao = dur))
+                        }
+                    },
+                    onProximoEpisodio = {
+                        val serie = serieSelecionada
+                        val atualId = historicoAtual?.episodioId
+                        val indice = episodios.indexOfFirst { it.id == atualId }
+                        if (serie != null && indice >= 0 && indice + 1 < episodios.size) {
+                            iniciarEpisodio(serie, episodios[indice + 1], true)
                         }
                     }
                 )
@@ -1772,7 +1786,8 @@ private fun PlayerDuna(
     logoCanal: String = "",
     onListaCanais: (() -> Unit)? = null,
     onControlesVisibilityChanged: ((Boolean) -> Unit)? = null,
-    onProgress: ((Long, Long) -> Unit)? = null
+    onProgress: ((Long, Long) -> Unit)? = null,
+    onProximoEpisodio: (() -> Unit)? = null
 ) {
     var tocando by remember { mutableStateOf(player.isPlaying) }
     var modoImagem by remember { mutableIntStateOf(if (telaCheia) AspectRatioFrameLayout.RESIZE_MODE_FIT else AspectRatioFrameLayout.RESIZE_MODE_FIT) }
@@ -1916,7 +1931,7 @@ private fun PlayerDuna(
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
                     setKeepContentOnPlayerReset(false)
                 } },
-                update = { it.player = player; it.resizeMode = modosProporcao[proporcao]; it.keepScreenOn = tvAoVivo && player.isPlaying },
+                update = { it.player = player; it.resizeMode = modosProporcao[proporcao]; it.keepScreenOn = true },
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -2029,6 +2044,56 @@ private fun PlayerDuna(
                     modifier = Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 22.dp),
                     onClick = { bloqueado = false; controlesVisiveis = true }
                 )
+            } else if (controlesVisiveis && !tvAoVivo) {
+                Column(
+                    Modifier.align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .background(Color(0xE620101A), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    val progressoAtual = if (duracao > 0L) posicao.toFloat() / duracao.toFloat() else 0f
+                    Slider(
+                        value = progressoAtual.coerceIn(0f, 1f),
+                        onValueChange = { if (duracao > 0L) player.seekTo((it * duracao).toLong()) },
+                        modifier = Modifier.fillMaxWidth().height(24.dp),
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color(0xFFFF2E9D),
+                            activeTrackColor = Color(0xFFFF2E9D),
+                            inactiveTrackColor = Color(0x66FFFFFF)
+                        )
+                    )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L)) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                            Text("↶ 10s", color = Color.White, fontSize = 12.sp)
+                        }
+                        TextButton(onClick = { if (player.isPlaying) player.pause() else { falha = ""; player.play() } },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)) {
+                            Text(if (tocando) "Ⅱ" else "▶", color = Color.White, fontSize = 20.sp)
+                        }
+                        TextButton(onClick = { player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao)) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                            Text("10s ↷", color = Color.White, fontSize = 12.sp)
+                        }
+                        if (onProximoEpisodio != null) {
+                            TextButton(onClick = onProximoEpisodio,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                                Text("Próximo episódio  ›", color = Color(0xFFFF8BC5), fontSize = 11.sp)
+                            }
+                        }
+                    }
+                    Text(
+                        "${posicao / 60000L}:${((posicao / 1000L) % 60).toString().padStart(2, '0')} / " +
+                            "${duracao / 60000L}:${((duracao / 1000L) % 60).toString().padStart(2, '0')}",
+                        color = Color(0xFFD8C8D2), fontSize = 9.sp,
+                        modifier = Modifier.align(Alignment.End)
+                    )
+                }
             } else if (controlesVisiveis) {
                 ConstraintLayout(Modifier.fillMaxSize()) {
                     val (voltar, nome, trava, config, brilhoIcon, brilhoBarra, volumeIcon, volumeBarra,
@@ -2398,12 +2463,13 @@ private fun normalizarNomeCategoria(nomeOriginal: String): String {
     return nome.trim('|', ' ', '-', ':', '–')
 }
 
-private fun lerCategorias(json: JSONArray): List<Categoria> {
+private fun lerCategorias(json: JSONArray, preservarNomeOriginal: Boolean = false): List<Categoria> {
     val lista = mutableListOf<Categoria>()
     for (i in 0 until json.length()) {
         val obj = json.optJSONObject(i) ?: continue
         val id = obj.optString("category_id")
-        val nome = normalizarNomeCategoria(obj.optString("category_name"))
+        val nomeOriginal = obj.optString("category_name").trim()
+        val nome = if (preservarNomeOriginal) nomeOriginal else normalizarNomeCategoria(nomeOriginal)
         if (id.isNotBlank() && nome.isNotBlank()) lista.add(Categoria(id, nome))
     }
     return lista
