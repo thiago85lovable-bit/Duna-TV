@@ -557,6 +557,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
         if (abrirTelaCheia) telaCheiaAtiva = true
     }
     // O retorno do player ao vivo preserva a reprodução no modo reduzido.
+    // Mantém a sessão ao vivo ativa ao recolher a tela cheia.
     fun voltarDoPlayer() {
         if (aba == "TV AO VIVO") {
             telaCheiaAtiva = false
