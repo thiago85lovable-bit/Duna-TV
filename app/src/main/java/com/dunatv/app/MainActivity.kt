@@ -2334,7 +2334,11 @@ private fun lerCategorias(json: JSONArray): List<Categoria> {
     for (i in 0 until json.length()) {
         val obj = json.optJSONObject(i) ?: continue
         val id = obj.optString("category_id")
-        val nome = obj.optString("category_name")
+        val nomeOriginal = obj.optString("category_name").trim()
+        val nome = nomeOriginal.replace(
+            Regex("^(?i)(FILMES|S[ÉE]RIES)\\s*\\|\\s*"),
+            ""
+        ).trim()
         if (id.isNotBlank() && nome.isNotBlank()) lista.add(Categoria(id, nome))
     }
     return lista
