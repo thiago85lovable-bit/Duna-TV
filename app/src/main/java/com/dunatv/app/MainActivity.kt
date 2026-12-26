@@ -556,6 +556,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
         reproducao = "${ep.temporada} • ${ep.nome}" to url
         if (abrirTelaCheia) telaCheiaAtiva = true
     }
+    // O retorno do player ao vivo preserva a reprodução no modo reduzido.
     fun voltarDoPlayer() {
         if (aba == "TV AO VIVO") {
             telaCheiaAtiva = false
