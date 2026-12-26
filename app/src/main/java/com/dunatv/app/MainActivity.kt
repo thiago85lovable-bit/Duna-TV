@@ -305,6 +305,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     var erroEpisodios by remember { mutableStateOf("") }
     var temporadaAtiva by remember { mutableStateOf("") }
     var mostrarEpisodiosPlayer by remember { mutableStateOf(false) }
+    var mostrarConfirmarSaida by remember { mutableStateOf(false) }
     var mostrarCanaisPlayer by remember { mutableStateOf(false) }
     var controlesTvVisiveis by remember { mutableStateOf(false) }
     var menuCategoriasPlayer by remember { mutableStateOf(false) }
@@ -1222,6 +1223,8 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     }
 
     BackHandler(telaCheiaAtiva) { voltarDoPlayer() }
+    BackHandler(enabled = !telaCheiaAtiva && !mostrarLista && itemSelecionado == null && !mostrarConfirmarSaida) { mostrarConfirmarSaida = true }
+    if (mostrarConfirmarSaida) AlertDialog(onDismissRequest = { mostrarConfirmarSaida = false }, title = { Text("Sair do Duna TV?") }, text = { Text("Deseja realmente fechar o aplicativo?") }, confirmButton = { TextButton(onClick = { atividade?.finish() }) { Text("SIM, SAIR", color = Dourado) } }, dismissButton = { TextButton(onClick = { mostrarConfirmarSaida = false }) { Text("CANCELAR", color = Dourado) } })
     if (telaCheiaAtiva && reproducao != null) {
         Dialog(
             onDismissRequest = { voltarDoPlayer() },
@@ -1247,6 +1250,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             if (pos > 0L) salvarHistorico(h.copy(posicao = pos, duracao = dur))
                         }
                     },
+                    onMostrarEpisodios = if (aba == "SÉRIES" && serieSelecionada != null) ({ mostrarEpisodiosPlayer = true }) else null,
                     onProximoEpisodio = if (serieSelecionada != null) {
                         {
                             val serie = serieSelecionada
@@ -1303,13 +1307,6 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     }
                 }
                 if (aba == "SÉRIES" && serieSelecionada != null && episodios.isNotEmpty()) {
-                    Box(Modifier.align(Alignment.TopEnd).padding(14.dp)) {
-                        Button(onClick = { mostrarEpisodiosPlayer = !mostrarEpisodiosPlayer },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xDD3A2029)),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
-                            Text(if (mostrarEpisodiosPlayer) "✕ FECHAR" else "☰ EPISÓDIOS", color = Color.White, fontSize = 12.sp)
-                        }
-                    }
                     if (mostrarEpisodiosPlayer) {
                         Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(300.dp)
                             .background(Color(0xB83A2029), RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)).padding(12.dp)) {
@@ -1789,7 +1786,8 @@ private fun PlayerDuna(
     onListaCanais: (() -> Unit)? = null,
     onControlesVisibilityChanged: ((Boolean) -> Unit)? = null,
     onProgress: ((Long, Long) -> Unit)? = null,
-    onProximoEpisodio: (() -> Unit)? = null
+    onProximoEpisodio: (() -> Unit)? = null,
+    onMostrarEpisodios: (() -> Unit)? = null
 ) {
     var tocando by remember { mutableStateOf(player.isPlaying) }
     var modoImagem by remember { mutableIntStateOf(if (telaCheia) AspectRatioFrameLayout.RESIZE_MODE_FIT else AspectRatioFrameLayout.RESIZE_MODE_FIT) }
@@ -2069,28 +2067,17 @@ private fun PlayerDuna(
                             inactiveTrackColor = Color(0x66FFFFFF)
                         )
                     )
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(onClick = { player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L)) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                            Text("↶ 10s", color = Color.White, fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L)) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) { Text("↶ 10s", color = Color.White, fontSize = 12.sp) }
+                            TextButton(onClick = { if (player.isPlaying) player.pause() else { falha = ""; player.play() } }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) { Text(if (tocando) "Ⅱ" else "▶", color = Color.White, fontSize = 20.sp) }
+                            TextButton(onClick = { player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao)) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) { Text("10s ↷", color = Color.White, fontSize = 12.sp) }
                         }
-                        TextButton(onClick = { if (player.isPlaying) player.pause() else { falha = ""; player.play() } },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)) {
-                            Text(if (tocando) "Ⅱ" else "▶", color = Color.White, fontSize = 20.sp)
-                        }
-                        TextButton(onClick = { player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao)) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                            Text("10s ↷", color = Color.White, fontSize = 12.sp)
-                        }
-                        if (onProximoEpisodio != null) {
-                            TextButton(onClick = onProximoEpisodio,
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                                Text("Próximo episódio  ›", color = Color(0xFFFF8BC5), fontSize = 11.sp)
-                            }
+                        if (onMostrarEpisodios != null) TextButton(onClick = onMostrarEpisodios, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text("☰ Episódios", color = Color(0xFFFF8BC5), fontSize = 11.sp) }
+                        if (onProximoEpisodio != null) TextButton(onClick = onProximoEpisodio, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text("Próximo ›", color = Color(0xFFFF8BC5), fontSize = 11.sp) }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { alternarFormato() }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                            Text("⛶ " + (formatos.firstOrNull { it.first == modoImagem }?.second ?: "AJUSTAR"), color = Color(0xFFFFD1E7), fontSize = 10.sp)
                         }
                     }
                     Text(
