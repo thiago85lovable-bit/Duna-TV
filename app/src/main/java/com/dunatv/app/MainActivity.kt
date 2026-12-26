@@ -1946,34 +1946,35 @@ private fun PlayerDuna(
                     Column(
                         Modifier.align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .padding(start = 24.dp, end = 24.dp, bottom = 22.dp)
-                            .background(Color(0xED0A120E), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 20.dp, vertical = 14.dp)
+                            .padding(start = 0.dp, end = 0.dp, bottom = 0.dp)
+                            .background(Color(0xED0A120E), RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp))
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             if (logoCanal.isNotBlank()) {
                                 SubcomposeAsyncImage(
                                     model = logoCanal, contentDescription = "Logo do canal",
-                                    modifier = Modifier.size(54.dp).background(Color(0x0DFFFFFF), RoundedCornerShape(7.dp)).padding(4.dp),
+                                    modifier = Modifier.size(36.dp).background(Color(0x0DFFFFFF), RoundedCornerShape(5.dp)).padding(2.dp),
                                     contentScale = ContentScale.Fit
                                 )
-                            } else Spacer(Modifier.width(54.dp))
-                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(titulo, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                Text("● AO VIVO", color = Color(0xFFEF4444), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            } else Spacer(Modifier.width(36.dp))
+                            Text(titulo, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 1, modifier = Modifier.weight(1f).padding(start = 7.dp))
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                                Text(agoraTexto, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("● AO VIVO", color = Dourado, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                             }
-                            Text(agoraTexto, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Text("PROGRAMA ATUAL", color = Color(0xFFB7C0BB), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(atual?.titulo ?: "Nenhum programa encontrado", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Spacer(Modifier.height(3.dp))
+                        Text(atual?.titulo ?: "Nenhum programa encontrado", color = Color.White, fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold, maxLines = 1)
                         if (atual != null && atual.inicio.isNotBlank() && atual.fim.isNotBlank()) {
-                            Text("${atual.inicio} – ${atual.fim}", color = Color(0xFFD1D5DB), fontSize = 12.sp)
+                            Text("${atual.inicio} – ${atual.fim}", color = Color(0xFFD1D5DB), fontSize = 9.sp)
                         }
                         LinearProgressIndicator(
                             progress = { progressoEpg },
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(4.dp),
-                            color = Color(0xFFD6AD62),
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(3.dp),
+                            color = Dourado,
                             trackColor = Color(0x55FFFFFF)
                         )
                         Row(
