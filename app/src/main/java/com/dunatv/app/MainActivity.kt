@@ -1311,7 +1311,6 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     if (mostrarEpisodiosPlayer) {
                         Column(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(280.dp)
                             .background(Color(0xF02A1724), RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp))
-                            .border(1.dp, Color(0x66FF8BC5), RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp))
                             .padding(12.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text("EPISÓDIOS", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
