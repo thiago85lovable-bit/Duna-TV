@@ -710,10 +710,17 @@ private fun TelaCatalogo(usuario: String, senha: String) {
         } else {
             val chaveConteudoCompleto = "$abaSolicitada:all"
             val catsEmCache = cacheCategorias[abaSolicitada]
+                ?.filterNot { abaSolicitada == "SÉRIES" && normalizarBusca(it.nome).contains("novel") }
             val itemsEmCache = cacheConteudos[chaveConteudoCompleto]
             if (catsEmCache != null) categorias = catsEmCache else categorias = emptyList()
-            fun filtrarCategoria(lista: List<Conteudo>) =
-                if (categoriaSolicitada == "all") lista else lista.filter { it.categoriaId == categoriaSolicitada }
+            fun filtrarCategoria(lista: List<Conteudo>, categoriasAtuais: List<Categoria> = catsEmCache ?: emptyList()): List<Conteudo> {
+                if (categoriaSolicitada != "all") return lista.filter { it.categoriaId == categoriaSolicitada }
+                if (abaSolicitada == "SÉRIES") {
+                    val idsPermitidos = categoriasAtuais.map { it.id }.toSet()
+                    return lista.filter { it.categoriaId in idsPermitidos }
+                }
+                return lista
+            }
             if (itemsEmCache != null) {
                 conteudos = filtrarCategoria(itemsEmCache)
                 carregando = false
@@ -765,7 +772,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     } catch (_: Exception) {
                         if (catsEmCache == null || itemsEmCache == null) falha = "Não foi possível carregar o catálogo. Tente novamente."
                     }
-                    val exibidos = filtrarCategoria(todosItems)
+                    val exibidos = filtrarCategoria(todosItems, cats)
                     contexto.mainExecutor.execute {
                         if (aba == abaSolicitada && categoriaSelecionada == categoriaSolicitada) {
                             categorias = cats
