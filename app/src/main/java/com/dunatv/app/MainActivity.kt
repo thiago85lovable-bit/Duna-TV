@@ -1852,6 +1852,71 @@ private fun PlayerDuna(
                 modifier = Modifier.fillMaxSize()
             )
 
+            if (tvAoVivo) {
+                val formatoHora = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()) }
+                var agoraMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        agoraMs = System.currentTimeMillis()
+                        kotlinx.coroutines.delay(15000)
+                    }
+                }
+                fun minutos(hora: String): Int = try {
+                    val partes = hora.trim().split(":")
+                    partes[0].toInt() * 60 + partes[1].toInt()
+                } catch (_: Exception) { -1 }
+                val agoraTexto = formatoHora.format(java.util.Date(agoraMs))
+                val minutoAgora = minutos(agoraTexto)
+                val epgOrdenado = remember(programaAtual, programaProximo) {
+                    listOfNotNull(
+                        programaAtual.takeIf { it.isNotBlank() }?.let { ProgramaEpg(it, "", "", "") },
+                        programaProximo.takeIf { it.isNotBlank() }?.let { ProgramaEpg(it, "", "", "") }
+                    )
+                }
+                val atual = epgOrdenado.firstOrNull()
+                Box(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier.align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 24.dp, bottom = 22.dp)
+                            .background(Color(0xED0A120E), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 20.dp, vertical = 14.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            if (logoCanal.isNotBlank()) {
+                                SubcomposeAsyncImage(
+                                    model = logoCanal, contentDescription = "Logo do canal",
+                                    modifier = Modifier.size(54.dp).background(Color(0x0DFFFFFF), RoundedCornerShape(7.dp)).padding(4.dp),
+                                    contentScale = ContentScale.Fit
+                                )
+                                Spacer(Modifier.width(12.dp))
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(titulo, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text("AO VIVO", color = Color(0xFFEF4444), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Text(agoraTexto, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text("PROGRAMA ATUAL", color = Color(0xFFB7C0BB), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(atual?.titulo ?: "Programação indisponível", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        if (atual != null && atual.inicio.isNotBlank() && atual.fim.isNotBlank()) {
+                            Text("${atual.inicio} – ${atual.fim}", color = Color(0xFFD1D5DB), fontSize = 12.sp)
+                        }
+                        LinearProgressIndicator(
+                            progress = { 0f },
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(4.dp),
+                            color = Color(0xFFD6AD62),
+                            trackColor = Color(0x55FFFFFF)
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text("A SEGUIR", color = Color(0xFFB7C0BB), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(programaProximo.ifBlank { "Programação indisponível" }, color = Color.White, fontSize = 13.sp, maxLines = 1)
+                    }
+                }
+                return
+            }
+
             if (controlesVisiveis || bloqueado) {
                 Box(Modifier.fillMaxSize().background(Color(0x35000000)).clickable {
                     if (!bloqueado) controlesVisiveis = !controlesVisiveis
