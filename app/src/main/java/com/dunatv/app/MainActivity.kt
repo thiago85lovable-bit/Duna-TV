@@ -73,7 +73,7 @@ private val LoginPainel = Color(0xFF211321)
 private val LoginAccent = Color(0xFFFF2E9D)
 
 data class Categoria(val id: String, val nome: String)
-data class Conteudo(val id: String, val nome: String, val imagem: String, val extensao: String = "", val epgChannelId: String = "")
+data class Conteudo(val id: String, val nome: String, val imagem: String, val extensao: String = "", val epgChannelId: String = "", val categoriaId: String = "")
 data class Favorito(val modulo: String, val conteudo: Conteudo)
 data class DownloadOffline(val downloadId: Long, val nome: String, val caminho: String, val url: String)
 data class ProgressoDownload(val baixado: Long, val total: Long, val velocidade: Long, val status: Int)
@@ -352,7 +352,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     val lista = mutableListOf<Conteudo>()
                     for (i in 0 until json.length()) {
                         val obj = json.optJSONObject(i) ?: continue
-                        lista.add(Conteudo(obj.optString("id"), obj.optString("nome"), obj.optString("imagem"), obj.optString("extensao"), obj.optString("epgChannelId")))
+                        lista.add(Conteudo(obj.optString("id"), obj.optString("nome"), obj.optString("imagem"), obj.optString("extensao"), obj.optString("epgChannelId"), obj.optString("categoriaId")))
                     }
                     put(chave.removePrefix("conteudos:"), lista)
                 } catch (_: Exception) { }
@@ -524,7 +524,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     }
     val larguraCategorias = ((categorias.maxOfOrNull { it.nome.length } ?: 12) * 6.5f + 34f)
         .coerceIn(112f, 210f).dp
-    val categoriasExibidas = if (aba == "SÉRIES") listOf(Categoria("recentes", "Recentes")) + categorias.filterNot { it.id == "recentes" } else categorias
+    val categoriasExibidas = if (aba == "SÉRIES") listOf(Categoria("recentes", "Recentes")) + categorias.filterNot { it.id == "recentes" || normalizarBusca(it.nome).contains("novel") } else categorias
     val nomeCategoriaAtual = if (categoriaSelecionada == "recentes") "Recentes" else categorias.firstOrNull { it.id == categoriaSelecionada }?.nome ?: "Todos"
 
     fun salvarHistorico(item: HistoricoAssistido) {
@@ -645,7 +645,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
     fun salvarCacheConteudos(chave: String, lista: List<Conteudo>) {
         val json = JSONArray()
         lista.forEach { json.put(JSONObject().put("id", it.id).put("nome", it.nome).put("imagem", it.imagem)
-            .put("extensao", it.extensao).put("epgChannelId", it.epgChannelId)) }
+            .put("extensao", it.extensao).put("epgChannelId", it.epgChannelId).put("categoriaId", it.categoriaId)) }
         preferenciasCatalogo.edit().putString("conteudos:$chave", json.toString()).apply()
     }
 
@@ -708,12 +708,14 @@ private fun TelaCatalogo(usuario: String, senha: String) {
             carregando = false
             erro = ""
         } else {
-            val chaveConteudo = "$abaSolicitada:$categoriaSolicitada"
+            val chaveConteudoCompleto = "$abaSolicitada:all"
             val catsEmCache = cacheCategorias[abaSolicitada]
-            val itemsEmCache = cacheConteudos[chaveConteudo]
+            val itemsEmCache = cacheConteudos[chaveConteudoCompleto]
             if (catsEmCache != null) categorias = catsEmCache else categorias = emptyList()
+            fun filtrarCategoria(lista: List<Conteudo>) =
+                if (categoriaSolicitada == "all") lista else lista.filter { it.categoriaId == categoriaSolicitada }
             if (itemsEmCache != null) {
-                conteudos = itemsEmCache
+                conteudos = filtrarCategoria(itemsEmCache)
                 carregando = false
                 erro = ""
             } else {
@@ -721,12 +723,12 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                 carregando = true
                 erro = ""
             }
-            val chaveAtualizacao = "atualizado:$chaveConteudo"
+            val chaveAtualizacao = "atualizado:$abaSolicitada"
             val cacheVencido = System.currentTimeMillis() - preferenciasCatalogo.getLong(chaveAtualizacao, 0L) > 6L * 60L * 60L * 1000L
             if (itemsEmCache == null || catsEmCache == null || cacheVencido) {
                 thread {
                     var cats = catsEmCache ?: emptyList()
-                    var items = itemsEmCache ?: emptyList()
+                    var todosItems = itemsEmCache ?: emptyList()
                     var falha = ""
                     try {
                         val categoriaAction = when (abaSolicitada) {
@@ -739,8 +741,6 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             "FILMES" -> "get_vod_streams"
                             else -> "get_series"
                         }
-                        val params = if (categoriaSolicitada == "all") emptyMap()
-                            else mapOf("category_id" to categoriaSolicitada)
                         val futureCats = if (catsEmCache == null || cacheVencido) {
                             java.util.concurrent.CompletableFuture.supplyAsync {
                                 lerCategorias(JSONArray(chamadaXtream(usuario, senha, categoriaAction)))
@@ -748,29 +748,28 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         } else null
                         val futureItems = if (itemsEmCache == null || cacheVencido) {
                             java.util.concurrent.CompletableFuture.supplyAsync {
-                                lerConteudos(JSONArray(chamadaXtream(usuario, senha, conteudoAction, params)), abaSolicitada)
+                                lerConteudos(JSONArray(chamadaXtream(usuario, senha, conteudoAction)), abaSolicitada)
                             }
                         } else null
                         if (futureCats != null) {
-                            cats = futureCats.get()
+                            cats = futureCats.get().filterNot { abaSolicitada == "SÉRIES" && normalizarBusca(it.nome).contains("novel") }
                             cacheCategorias[abaSolicitada] = cats
                             salvarCacheCategorias(abaSolicitada, cats)
                         }
                         if (futureItems != null) {
-                            items = futureItems.get()
-                            cacheConteudos[chaveConteudo] = items
-                            salvarCacheConteudos(chaveConteudo, items)
+                            todosItems = futureItems.get()
+                            cacheConteudos[chaveConteudoCompleto] = todosItems
+                            salvarCacheConteudos(chaveConteudoCompleto, todosItems)
                         }
                         preferenciasCatalogo.edit().putLong(chaveAtualizacao, System.currentTimeMillis()).apply()
                     } catch (_: Exception) {
-                        if (catsEmCache == null || itemsEmCache == null) {
-                            falha = "Não foi possível carregar o catálogo. Tente novamente."
-                        }
+                        if (catsEmCache == null || itemsEmCache == null) falha = "Não foi possível carregar o catálogo. Tente novamente."
                     }
+                    val exibidos = filtrarCategoria(todosItems)
                     contexto.mainExecutor.execute {
                         if (aba == abaSolicitada && categoriaSelecionada == categoriaSolicitada) {
                             categorias = cats
-                            conteudos = items
+                            conteudos = exibidos
                             erro = falha
                             carregando = false
                         }
@@ -2425,7 +2424,8 @@ private fun lerConteudos(json: JSONArray, aba: String): List<Conteudo> {
         val imagem = if (aba == "SÉRIES") obj.optString("cover") else obj.optString("stream_icon")
         val ext = obj.optString("container_extension")
         val epgId = obj.optString("epg_channel_id").ifBlank { obj.optString("epg_id") }
-        if (id.isNotBlank()) lista.add(Conteudo(id, nome, imagem, ext, epgId))
+        val categoriaId = obj.optString("category_id")
+        if (id.isNotBlank()) lista.add(Conteudo(id, nome, imagem, ext, epgId, categoriaId))
     }
     return lista
 }
