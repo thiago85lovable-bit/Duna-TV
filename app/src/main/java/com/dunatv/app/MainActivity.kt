@@ -13,6 +13,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -1835,10 +1836,11 @@ private fun PlayerDuna(
         }
     }
 
+    // Mesmas opções do controle de proporção do TV ao vivo.
     val formatos = listOf(
-        AspectRatioFrameLayout.RESIZE_MODE_FIT to "AJUSTAR",
-        AspectRatioFrameLayout.RESIZE_MODE_FILL to "TELA CHEIA",
-        AspectRatioFrameLayout.RESIZE_MODE_ZOOM to "ZOOM"
+        AspectRatioFrameLayout.RESIZE_MODE_FIT to "ORIGINAL",
+        AspectRatioFrameLayout.RESIZE_MODE_ZOOM to "ZOOM",
+        AspectRatioFrameLayout.RESIZE_MODE_FILL to "ESTICAR"
     )
     fun alternarVelocidade() {
         velocidadeAtual = when (velocidadeAtual) {
