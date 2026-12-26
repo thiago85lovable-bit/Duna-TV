@@ -78,7 +78,7 @@ data class Favorito(val modulo: String, val conteudo: Conteudo)
 data class DownloadOffline(val downloadId: Long, val nome: String, val caminho: String, val url: String)
 data class ProgressoDownload(val baixado: Long, val total: Long, val velocidade: Long, val status: Int)
 data class Episodio(val id: String, val nome: String, val temporada: String, val extensao: String)
-data class ProgramaEpg(val titulo: String, val inicio: String, val fim: String, val descricao: String)
+data class ProgramaEpg(val titulo: String, val inicio: String, val fim: String, val descricao: String, val inicioMs: Long = 0L, val fimMs: Long = 0L)
 data class HistoricoAssistido(val conteudoId: String, val titulo: String, val imagem: String, val modulo: String, val episodioId: String, val episodioNome: String, val temporada: String, val url: String, val posicao: Long, val duracao: Long, val atualizadoEm: Long)
 
 class MainActivity : ComponentActivity() {
@@ -1171,6 +1171,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                     tvAoVivo = aba == "TV AO VIVO",
                     programaAtual = if (aba == "TV AO VIVO") epg.firstOrNull()?.titulo.orEmpty() else "",
                     programaProximo = if (aba == "TV AO VIVO") epg.getOrNull(1)?.titulo.orEmpty() else "",
+                    epgProgramas = if (aba == "TV AO VIVO") epg else emptyList(),
                     logoCanal = if (aba == "TV AO VIVO") canalAtual?.imagem.orEmpty() else "",
                     onListaCanais = { mostrarCanaisPlayer = !mostrarCanaisPlayer },
                     onControlesVisibilityChanged = { controlesTvVisiveis = it },
@@ -1699,6 +1700,7 @@ private fun PlayerDuna(
     tvAoVivo: Boolean = false,
     programaAtual: String = "",
     programaProximo: String = "",
+    epgProgramas: List<ProgramaEpg> = emptyList(),
     logoCanal: String = "",
     onListaCanais: (() -> Unit)? = null,
     onControlesVisibilityChanged: ((Boolean) -> Unit)? = null,
@@ -1861,19 +1863,17 @@ private fun PlayerDuna(
                         kotlinx.coroutines.delay(15000)
                     }
                 }
-                fun minutos(hora: String): Int = try {
-                    val partes = hora.trim().split(":")
-                    partes[0].toInt() * 60 + partes[1].toInt()
-                } catch (_: Exception) { -1 }
                 val agoraTexto = formatoHora.format(java.util.Date(agoraMs))
-                val minutoAgora = minutos(agoraTexto)
-                val epgOrdenado = remember(programaAtual, programaProximo) {
-                    listOfNotNull(
-                        programaAtual.takeIf { it.isNotBlank() }?.let { ProgramaEpg(it, "", "", "") },
-                        programaProximo.takeIf { it.isNotBlank() }?.let { ProgramaEpg(it, "", "", "") }
-                    )
-                }
-                val atual = epgOrdenado.firstOrNull()
+                val epgOrdenado = epgProgramas.sortedBy { it.inicioMs }
+                val atual = epgOrdenado.firstOrNull { it.inicioMs > 0L && it.fimMs > agoraMs }
+                val proximos = epgOrdenado.filter { it.inicioMs > agoraMs }.let { lista ->
+                    if (atual != null) lista.dropWhile { it.inicioMs != atual.inicioMs }.drop(1) else lista
+                }.take(3)
+                val progressoEpg = atual?.let { programa ->
+                    if (programa.inicioMs > 0L && programa.fimMs > programa.inicioMs) {
+                        ((agoraMs - programa.inicioMs).toFloat() / (programa.fimMs - programa.inicioMs).toFloat()).coerceIn(0f, 1f)
+                    } else 0f
+                } ?: 0f
                 Box(Modifier.fillMaxSize()) {
                     Column(
                         Modifier.align(Alignment.BottomCenter)
@@ -1899,19 +1899,28 @@ private fun PlayerDuna(
                         }
                         Spacer(Modifier.height(12.dp))
                         Text("PROGRAMA ATUAL", color = Color(0xFFB7C0BB), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(atual?.titulo ?: "Programação indisponível", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(atual?.titulo ?: "Nenhum programa encontrado", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         if (atual != null && atual.inicio.isNotBlank() && atual.fim.isNotBlank()) {
                             Text("${atual.inicio} – ${atual.fim}", color = Color(0xFFD1D5DB), fontSize = 12.sp)
                         }
                         LinearProgressIndicator(
-                            progress = { 0f },
+                            progress = { progressoEpg },
                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(4.dp),
                             color = Color(0xFFD6AD62),
                             trackColor = Color(0x55FFFFFF)
                         )
-                        Spacer(Modifier.height(12.dp))
-                        Text("A SEGUIR", color = Color(0xFFB7C0BB), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(programaProximo.ifBlank { "Programação indisponível" }, color = Color.White, fontSize = 13.sp, maxLines = 1)
+                        if (proximos.isNotEmpty()) {
+                            Spacer(Modifier.height(10.dp))
+                            Text("A SEGUIR", color = Color(0xFFB7C0BB), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            proximos.forEachIndexed { indice, programa ->
+                                Text(
+                                    "${programa.inicio}  ${programa.titulo}",
+                                    color = if (indice == 0) Color.White else Color(0xFFD1D5DB),
+                                    fontSize = 12.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                 }
                 return
@@ -2129,7 +2138,7 @@ private fun carregarEpgXmltv(
                 }
                 org.xmlpull.v1.XmlPullParser.END_TAG -> if (parser.name == "programme" &&
                     canal in idsAceitos && titulo.isNotBlank()) {
-                    programas.add(ProgramaEpg(titulo, horarioXmltv(inicio), horarioXmltv(fim), descricao))
+                    programas.add(ProgramaEpg(titulo, horarioXmltv(inicio), horarioXmltv(fim), descricao, timestampXmltv(inicio), timestampXmltv(fim)))
                 }
             }
             evento = parser.next()
@@ -2139,6 +2148,11 @@ private fun carregarEpgXmltv(
         conexao.disconnect()
     }
 }
+
+private fun timestampXmltv(valor: String): Long = try {
+    val formato = java.text.SimpleDateFormat("yyyyMMddHHmmss Z", java.util.Locale.US)
+    formato.parse(valor.trim())?.time ?: 0L
+} catch (_: Exception) { 0L }
 
 private fun horarioXmltv(valor: String): String {
     return try {
