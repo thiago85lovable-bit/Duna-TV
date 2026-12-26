@@ -1250,7 +1250,7 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                             if (pos > 0L) salvarHistorico(h.copy(posicao = pos, duracao = dur))
                         }
                     },
-                    onMostrarEpisodios = if (aba == "SÉRIES" && serieSelecionada != null) ({ mostrarEpisodiosPlayer = true }) else null,
+                    onMostrarEpisodios = if (serieSelecionada != null) ({ mostrarEpisodiosPlayer = true }) else null,
                     onProximoEpisodio = if (serieSelecionada != null) {
                         {
                             val serie = serieSelecionada
@@ -1306,14 +1306,16 @@ private fun TelaCatalogo(usuario: String, senha: String) {
                         }
                     }
                 }
-                if (aba == "SÉRIES" && serieSelecionada != null && episodios.isNotEmpty()) {
+                if (serieSelecionada != null && episodios.isNotEmpty()) {
                     if (mostrarEpisodiosPlayer) {
-                        Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(300.dp)
-                            .background(Color(0xB83A2029), RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)).padding(12.dp)) {
+                        Column(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(280.dp)
+                            .background(Color(0xF02A1724), RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp))
+                            .border(1.dp, Color(0x66FF8BC5), RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp))
+                            .padding(12.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text("EPISÓDIOS", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                 TextButton(onClick = { mostrarEpisodiosPlayer = false }, contentPadding = PaddingValues(4.dp)) {
-                                    Text("✕", color = Color(0xFF3A2029), fontSize = 16.sp)
+                                    Text("✕", color = Color(0xFFFF8BC5), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             Spacer(Modifier.height(10.dp))
@@ -2049,6 +2051,17 @@ private fun PlayerDuna(
                     onClick = { bloqueado = false; controlesVisiveis = true }
                 )
             } else if (controlesVisiveis && !tvAoVivo) {
+                Row(
+                    Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 12.dp)
+                        .background(Color(0xCC241824), RoundedCornerShape(24.dp))
+                        .clickable { onFechar?.invoke() ?: onTelaCheia() }
+                        .padding(horizontal = 13.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text("‹", color = Color.White, fontSize = 24.sp, lineHeight = 24.sp)
+                    Text("VOLTAR", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
                 Column(
                     Modifier.align(Alignment.BottomCenter)
                         .fillMaxWidth()
@@ -2056,7 +2069,17 @@ private fun PlayerDuna(
                         .background(Color(0xE620101A), RoundedCornerShape(12.dp))
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
+                    fun tempoPlayer(ms: Long): String {
+                        val totalSegundos = (ms.coerceAtLeast(0L) / 1000L)
+                        return String.format(java.util.Locale.getDefault(), "%02d:%02d:%02d",
+                            totalSegundos / 3600L, (totalSegundos % 3600L) / 60L, totalSegundos % 60L)
+                    }
                     val progressoAtual = if (duracao > 0L) posicao.toFloat() / duracao.toFloat() else 0f
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(tempoPlayer(posicao), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Text(tempoPlayer(duracao), color = Color(0xFFFFB7D6), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    }
                     Slider(
                         value = progressoAtual.coerceIn(0f, 1f),
                         onValueChange = { if (duracao > 0L) player.seekTo((it * duracao).toLong()) },
@@ -2077,15 +2100,9 @@ private fun PlayerDuna(
                         if (onProximoEpisodio != null) TextButton(onClick = onProximoEpisodio, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text("Próximo ›", color = Color(0xFFFF8BC5), fontSize = 11.sp) }
                         Spacer(Modifier.weight(1f))
                         TextButton(onClick = { alternarFormato() }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
-                            Text("⛶ " + (formatos.firstOrNull { it.first == modoImagem }?.second ?: "AJUSTAR"), color = Color(0xFFFFD1E7), fontSize = 10.sp)
+                            Text("⛶ " + (formatos.firstOrNull { it.first == modoImagem }?.second ?: "AJUSTAR"), color = Color(0xFFFF8BC5), fontSize = 10.sp)
                         }
                     }
-                    Text(
-                        "${posicao / 60000L}:${((posicao / 1000L) % 60).toString().padStart(2, '0')} / " +
-                            "${duracao / 60000L}:${((duracao / 1000L) % 60).toString().padStart(2, '0')}",
-                        color = Color(0xFFD8C8D2), fontSize = 9.sp,
-                        modifier = Modifier.align(Alignment.End)
-                    )
                 }
             } else if (controlesVisiveis) {
                 ConstraintLayout(Modifier.fillMaxSize()) {
