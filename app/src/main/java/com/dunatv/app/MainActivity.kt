@@ -2091,17 +2091,64 @@ private fun PlayerDuna(
                             inactiveTrackColor = Color(0x66FFFFFF)
                         )
                     )
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L)) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) { Text("↶ 10s", color = Color.White, fontSize = 12.sp) }
-                            TextButton(onClick = { if (player.isPlaying) player.pause() else { falha = ""; player.play() } }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) { Text(if (tocando) "Ⅱ" else "▶", color = Color.White, fontSize = 20.sp) }
-                            TextButton(onClick = { player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao)) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) { Text("10s ↷", color = Color.White, fontSize = 12.sp) }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Controles principais agrupados no canto esquerdo.
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(
+                                onClick = { player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L)) },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) { Text("↶ 10s", color = Color.White, fontSize = 12.sp) }
+                            TextButton(
+                                onClick = {
+                                    if (player.isPlaying) player.pause()
+                                    else { falha = ""; player.play() }
+                                    tocando = player.isPlaying
+                                },
+                                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp)
+                            ) {
+                                Text(if (tocando) "Ⅱ PAUSAR" else "▶ PLAY", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                            TextButton(
+                                onClick = { player.seekTo((player.currentPosition + 10000L).coerceAtMost(duracao)) },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) { Text("10s ↷", color = Color.White, fontSize = 12.sp) }
                         }
-                        if (onMostrarEpisodios != null) TextButton(onClick = onMostrarEpisodios, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text("☰ Episódios", color = Color(0xFFFF8BC5), fontSize = 11.sp) }
-                        if (onProximoEpisodio != null) TextButton(onClick = onProximoEpisodio, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text("Próximo ›", color = Color(0xFFFF8BC5), fontSize = 11.sp) }
+
+                        if (onMostrarEpisodios != null) {
+                            TextButton(
+                                onClick = onMostrarEpisodios,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) {
+                                Text("☰ EPISÓDIOS", color = Color(0xFFFF8BC5), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        if (onProximoEpisodio != null) {
+                            TextButton(
+                                onClick = onProximoEpisodio,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) {
+                                Text("PRÓXIMO ▶", color = Color(0xFFFF8BC5), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
                         Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { alternarFormato() }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
-                            Text("⛶ " + (formatos.firstOrNull { it.first == modoImagem }?.second ?: "AJUSTAR"), color = Color(0xFFFF8BC5), fontSize = 10.sp)
+                        // Proporção sempre no canto inferior direito.
+                        TextButton(
+                            onClick = { alternarFormato() },
+                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp)
+                        ) {
+                            Text(
+                                "⛶ " + (formatos.firstOrNull { it.first == modoImagem }?.second ?: "ORIGINAL"),
+                                color = Color(0xFFFF8BC5),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
